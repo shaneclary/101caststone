@@ -62,6 +62,7 @@ export default function Collections() {
             alt={`${item.name} – ${collectionTitle}, cast stone`}
             fill
             className="img-drift object-cover"
+            style={item.imagePosition ? { objectPosition: item.imagePosition } : undefined}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, 400px"
           />
         </div>

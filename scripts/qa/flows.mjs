@@ -317,6 +317,31 @@ await check("portfolio viewer: the close button is on screen on a phone held sid
   await context.close();
 });
 
+// Catalogue cards crop to 4:3. A photo of another shape must not lose the top of the piece to that crop.
+await check("catalogue cards whose photo is not 4:3 keep the top of the piece in frame", async () => {
+  const page = await desktop.newPage();
+  await page.goto(baseUrl + "/collections");
+  const cards = await page.evaluate(async () => {
+    const out = {};
+    for (const slug of ["heritage", "provence", "corbels"]) {
+      const img = document.querySelector(`article#${slug} img`);
+      img.scrollIntoView();
+      if (!img.complete) await new Promise((resolve) => img.addEventListener("load", resolve, { once: true }));
+      const box = img.getBoundingClientRect();
+      const lostToCrop = 1 - Math.min(box.width / box.height / (img.naturalWidth / img.naturalHeight), img.naturalWidth / img.naturalHeight / (box.width / box.height));
+      out[slug] = { lostToCrop, position: getComputedStyle(img).objectPosition };
+    }
+    return out;
+  });
+  assert(cards.corbels.lostToCrop < 0.02, `the Corbels card crops away ${Math.round(cards.corbels.lostToCrop * 100)}% of its photo`);
+  for (const slug of ["heritage", "provence"]) {
+    const vertical = Number.parseFloat(cards[slug].position.split(" ")[1]);
+    assert(vertical < 25, `${slug}: the crop is anchored at ${cards[slug].position}`);
+  }
+  await closePage(page);
+  return Object.entries(cards).map(([slug, c]) => `${slug} ${c.position}`).join(", ");
+});
+
 await check("redirect /surrounds goes to window & door trims", async () => {
   const response = await fetch(baseUrl + "/surrounds", { redirect: "manual" });
   const location = response.headers.get("location") ?? "";

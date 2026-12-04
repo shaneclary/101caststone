@@ -11,6 +11,9 @@ export interface Product {
   description: string;
   style: string;
   image: string;
+  /** Where a 4:3 card frame anchors a photo of another shape (CSS object-position), so the top of the
+   *  piece is not what the crop removes. Centred when omitted. */
+  imagePosition?: string;
   /** Additional photos shown in the product dialog, in display order. */
   gallery?: GalleryPhoto[];
 }
@@ -59,6 +62,7 @@ export const collections: Record<CollectionKey, Collection> = {
         description: "Flat pilasters with recessed panels carry a plain frieze and a stepped, molded shelf. The opening is square-headed or softened by a shallow arch. Shown on raised hearths and flush to the floor.",
         style: "Traditional",
         image: "/images/products/heritage/02.jpg",
+        imagePosition: "center 18%",
         gallery: [
           { src: "/images/products/heritage/01.jpg", alt: "Three-quarter view of a pale stone fireplace mantel with flat paneled pilasters, a plain frieze and a stepped shelf, set on a raised stone hearth beside a window on a light wood floor" },
           { src: "/images/products/heritage/02.jpg", alt: "Front view of a stone mantel whose frieze has a shallow arched molding over an arched black firebox door, with paneled pilasters and a raised hearth on a wood floor" },
@@ -101,6 +105,7 @@ export const collections: Record<CollectionKey, Collection> = {
         description: "Gentle curves replace sharp geometry. The jambs sweep up into a deep molded shelf; on some pieces the frieze lifts in a shallow arch.",
         style: "Traditional",
         image: "/images/products/provence/03.jpg",
+        imagePosition: "center top",
         gallery: [
           { src: "/images/products/provence/01.jpg", alt: "Close three-quarter view of a cream stone mantel with a deep molded shelf and a gently arched frieze; the jambs curve outward at the top beneath the shelf, around a black glass firebox on a low stone hearth" },
           { src: "/images/products/provence/02.jpg", alt: "Front view of a tan stone mantel with a thick molded shelf over straight jambs that curve outward at the top, around a black gas insert, on a wood floor against a white wall" },
