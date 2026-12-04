@@ -199,6 +199,8 @@ function scan(rootSelector) {
       if (y < 0 || y >= vh) continue;
       const hit = document.elementFromPoint(x, y);
       if (!hit || hit === el || el.contains(hit) || hit.contains(el)) continue;
+      // A drag handle sits on the edge of the thing it sizes and is meant to lie over it (the wall preview's piece).
+      if (hit.closest("[data-handle]")) continue;
       // A see-through cover (a stretched link's hit area) hides nothing; a bar with a background does.
       let seeThrough = true;
       for (let p = hit; p && !p.contains(el); p = p.parentElement) {
@@ -243,7 +245,8 @@ for (const [label, width, height, touch, fontScale] of viewports) {
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, reducedMotion: "reduce" });
   // Layout does not depend on the pictures (every image has a reserved box); skipping them makes the run faster
   // and keeps `next start` from stalling on an aborted image request (see warmImages in browser.mjs).
-  await ctx.route(/\/_next\/image|\.(jpe?g|png|webp|avif)(\?|$)/, (r) => r.abort());
+  // The wall preview's own pictures are let through: its steps cannot be reached without the sample wall.
+  await ctx.route(/\/_next\/image|\.(jpe?g|png|webp|avif)(\?|$)/, (r) => (r.request().url().includes("/images/wall/") ? r.continue() : r.abort()));
   const page = await ctx.newPage();
   for (const route of routes) {
     await page.goto(base + route, { waitUntil: "load" });
@@ -300,6 +303,22 @@ for (const [label, width, height, touch, fontScale] of viewports) {
       await page.waitForTimeout(150);
       record(label, route, "form with errors", await page.evaluate(scan, "#inquiry"));
       states += 1;
+    }
+    // The wall preview at each of its steps, and with the live view open.
+    if (route === "/on-your-wall") {
+      await page.getByRole("button", { name: "Try it on a sample wall" }).click();
+      await page.getByRole("heading", { name: "2. Mark a length you know" }).waitFor();
+      await page.waitForTimeout(200);
+      record(label, route, "wall: marking a length", await page.evaluate(scan, "main"));
+      await page.getByRole("button", { name: "Place a piece" }).click();
+      await page.locator("#wall-estimate").waitFor();
+      await page.waitForTimeout(200);
+      record(label, route, "wall: placing a piece", await page.evaluate(scan, "main"));
+      await page.getByRole("button", { name: "See it at true size in your room" }).click();
+      await page.getByRole("heading", { name: "At true size in your room" }).waitFor();
+      await page.getByText("Standing it in the room needs a phone or tablet with AR", { exact: false }).waitFor({ timeout: 30000 });
+      record(label, route, "wall: live view", await page.evaluate(scan, "main"));
+      states += 3;
     }
   }
   await ctx.close();

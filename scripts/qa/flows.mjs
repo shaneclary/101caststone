@@ -454,6 +454,246 @@ await check("technical information lists the three documents with request links"
   await closePage(page);
 });
 
+// ------------------------------------------------------------------ the wall preview (/on-your-wall)
+// The sample wall is drawn 20 pixels to the inch with a 36 in firebox opening (scripts/wall/sample-wall.mjs),
+// so every size the tool reports on it can be checked against a known answer.
+
+/** Opens the tool on the sample wall with a piece placed. */
+async function placeOnSampleWall(context, piece = "milagro") {
+  const page = await context.newPage();
+  await page.goto(`${baseUrl}/on-your-wall?piece=${piece}`);
+  await page.getByRole("button", { name: "Try it on a sample wall" }).click();
+  await page.getByRole("heading", { name: "2. Mark a length you know" }).waitFor();
+  await page.getByRole("button", { name: "Place a piece" }).click();
+  await page.locator("#wall-estimate").waitFor();
+  return page;
+}
+const wallEstimate = (page) => page.locator("#wall-estimate").innerText();
+/** Waits for the photo to be painted, then reads the colour at a point given in the sample wall's own pixels (1600 × 1200). */
+async function wallPixel(page, x, y) {
+  // Two frames: the tool paints on the frame after a change.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  return page.evaluate(([px, py]) => {
+    const canvas = document.querySelector('canvas[role="img"]');
+    const scale = canvas.width / 1600;
+    return Array.from(canvas.getContext("2d").getImageData(Math.round(px * scale), Math.round(py * scale), 1, 1).data.slice(0, 3));
+  }, [x, y]);
+}
+const colourGap = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+
+await check("wall preview: a 36 in firebox opening marked on the photo sizes the Milagro to about 58 × 45 in", async () => {
+  const page = await desktop.newPage();
+  await page.goto(baseUrl + "/on-your-wall?piece=milagro");
+  await page.getByRole("button", { name: "Try it on a sample wall" }).click();
+  await page.getByRole("heading", { name: "2. Mark a length you know" }).waitFor();
+  // Keyboard and screen-reader users are taken to the new step along with everyone else.
+  await page.waitForFunction(() => document.activeElement?.id === "wall-step", null, { timeout: 3000 });
+  await page.waitForFunction(() => document.querySelector('canvas[role="img"]')?.width > 300);
+  const wall = await wallPixel(page, 800, 260);
+  await page.getByRole("button", { name: "Place a piece" }).click();
+  const estimate = await wallEstimate(page);
+  // Its opening is 534 of the cut-out's 853 pixels: 36 in × 853 / 534 = 57.5 in wide, and 665 / 853 of that tall.
+  assert(estimate === "About 58 in wide × 45 in tall", `estimate "${estimate}"`);
+  const note = await page.locator("#wall-estimate-note").innerText();
+  assert(/^Opening about 36 × 33 in\. Give or take \d+ in\. This is an estimate from a photo; measurements are verified before anything is made\.$/.test(note), `note "${note}"`);
+  // The piece is really on the picture: stone where the shelf is, and the firebox still showing through its opening.
+  let shelf = wall;
+  for (let tries = 0; tries < 40 && colourGap(shelf, wall) < 60; tries += 1) {
+    await page.waitForTimeout(100); // the cut-out is fetched on first use
+    shelf = await wallPixel(page, 800, 260);
+  }
+  assert(colourGap(shelf, wall) >= 60, `the shelf was not drawn: wall ${wall}, now ${shelf}`);
+  const firebox = await wallPixel(page, 800, 800);
+  assert(firebox[0] < 60 && firebox[1] < 60 && firebox[2] < 60, `the opening is not open: ${firebox}`);
+  await closePage(page);
+  return `${estimate}; shelf rgb(${shelf})`;
+});
+
+await check("wall preview: wider and taller by the buttons, by dragging and by the keyboard, and the estimate follows", async () => {
+  const page = await placeOnSampleWall(desktop);
+  for (let i = 0; i < 10; i += 1) await page.getByRole("button", { name: "Width: larger" }).click();
+  assert((await wallEstimate(page)) === "About 68 in wide × 45 in tall", `after +10 in wide: ${await wallEstimate(page)}`);
+  // Stretching lengthens the shelf and the opening; the legs keep their size, so the opening gains the same 10 in.
+  assert((await page.locator("#wall-estimate-note").innerText()).startsWith("Opening about 46 × 33 in."), "the opening did not widen by the same amount");
+  for (let i = 0; i < 6; i += 1) await page.getByRole("button", { name: "Height: larger" }).click();
+  assert((await wallEstimate(page)) === "About 68 in wide × 51 in tall", `after +6 in tall: ${await wallEstimate(page)}`);
+
+  // Dragging: the photo's 1600 pixels are shown across the canvas's width, and the wall is 20 pixels to the inch.
+  // The photo is brought to the middle of the window first, clear of the header that stays at the top.
+  await page.locator('canvas[role="img"]').evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  const canvas = await page.locator('canvas[role="img"]').boundingBox();
+  const perInch = (canvas.width / 1600) * 20;
+  const handle = await page.getByRole("button", { name: /^Width\. Drag/ }).boundingBox();
+  // Taken hold of off-centre on purpose: the edge must move by what the pointer moves, not jump to it.
+  const from = { x: handle.x + handle.width / 2 + 7, y: handle.y + handle.height / 2 - 5 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x - 4 * perInch, from.y, { steps: 8 });
+  await page.mouse.up();
+  assert((await wallEstimate(page)) === "About 60 in wide × 51 in tall", `after dragging the edge in by 4 in (8 in overall): ${await wallEstimate(page)}`);
+
+  await page.getByRole("button", { name: /^Height\. Drag/ }).focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Shift+ArrowDown");
+  assert((await wallEstimate(page)) === "About 60 in wide × 44 in tall", `after arrow keys (-1, then -6): ${await wallEstimate(page)}`);
+
+  // Moving it does not resize it.
+  const piece = page.getByRole("button", { name: /^Move the Milagro/ });
+  const before = await piece.boundingBox();
+  await piece.focus();
+  await page.keyboard.press("Shift+ArrowLeft");
+  const after = await piece.boundingBox();
+  assert(Math.abs(before.x - after.x - 6 * perInch) < 1 && Math.abs(before.y - after.y) < 1, `moved ${before.x - after.x}px, expected ${6 * perInch}`);
+  assert((await wallEstimate(page)) === "About 60 in wide × 44 in tall", "moving the piece changed its size");
+  await closePage(page);
+});
+
+await check("wall preview: a missing length or two dots on top of each other is refused, with the reason", async () => {
+  const page = await desktop.newPage();
+  await page.goto(baseUrl + "/on-your-wall");
+  await page.getByRole("button", { name: "Try it on a sample wall" }).click();
+  await page.getByLabel("How long is it? (inches)").fill("about three feet");
+  await page.getByRole("button", { name: "Place a piece" }).click();
+  await page.getByText("Enter the length in inches, for example 36 or 8.5.").waitFor();
+  assert((await page.evaluate(() => document.activeElement?.id)) === "wall-inches", "focus not on the length");
+  assert((await page.locator("#wall-estimate").count()) === 0, "a piece was placed without a length");
+  // Letter paper fills its own length in.
+  await page.getByLabel("What did you mark?").selectOption("paper-long");
+  assert((await page.getByLabel("How long is it? (inches)").inputValue()) === "11", "letter paper did not fill in 11");
+  // Walk the second dot onto the first with the keyboard.
+  const first = await page.getByRole("button", { name: /^First end/ }).boundingBox();
+  const second = page.getByRole("button", { name: /^Second end/ });
+  await second.focus();
+  for (let i = 0; i < 80 && (await second.boundingBox()).x - first.x > 6; i += 1) await page.keyboard.press("Shift+ArrowLeft");
+  await page.getByRole("button", { name: "Place a piece" }).click();
+  await page.getByText("The two dots are too close together.", { exact: false }).waitFor();
+  await closePage(page);
+});
+
+await check("wall preview on a phone: the magnifier shows while a dot is dragged, and every handle stays inside the photo", async () => {
+  const page = await mobile.newPage();
+  await page.goto(baseUrl + "/on-your-wall?piece=milagro");
+  await page.getByRole("button", { name: "Try it on a sample wall" }).click();
+  await page.getByRole("heading", { name: "2. Mark a length you know" }).waitFor();
+  const dot = page.getByRole("button", { name: /^Second end/ });
+  const at = await dot.boundingBox();
+  const centre = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
+  await dot.dispatchEvent("pointerdown", { pointerId: 1, clientX: centre.x, clientY: centre.y, bubbles: true });
+  await dot.dispatchEvent("pointermove", { pointerId: 1, clientX: centre.x - 20, clientY: centre.y - 12, bubbles: true });
+  const loupe = page.locator('canvas[aria-hidden="true"]');
+  await loupe.waitFor();
+  const glass = await loupe.boundingBox();
+  assert(glass.y + glass.height < centre.y - 12, "the magnifier is under the fingertip");
+  await dot.dispatchEvent("pointermove", { pointerId: 1, clientX: centre.x, clientY: centre.y, bubbles: true });
+  await dot.dispatchEvent("pointerup", { pointerId: 1, bubbles: true });
+  await loupe.waitFor({ state: "detached" });
+
+  await page.getByRole("button", { name: "Place a piece" }).click();
+  await page.locator("#wall-estimate").waitFor();
+  // Grown until it is far larger than the photo: its handles must still be within reach.
+  for (let i = 0; i < 14; i += 1) await page.getByRole("button", { name: "Whole piece: larger" }).click();
+  const photo = await page.locator('canvas[role="img"]').boundingBox();
+  for (const name of [/^Width\. Drag/, /^Height\. Drag/, /^Whole piece, larger/]) {
+    const box = await page.getByRole("button", { name }).boundingBox();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    assert(x >= photo.x + 14 && x <= photo.x + photo.width - 14 && y >= photo.y + 14 && y <= photo.y + photo.height - 14, `${name} is at ${Math.round(x)},${Math.round(y)}, outside the photo`);
+  }
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(overflow <= 0, `the page scrolls sideways by ${overflow}px`);
+  await closePage(page);
+});
+
+await check("wall preview: the saved picture shows the piece on the wall with its size written under it", async () => {
+  const page = await placeOnSampleWall(desktop);
+  // Wait for the cut-out itself, so the saved picture is not the plain outline.
+  const wallColour = [233, 227, 216];
+  for (let tries = 0; tries < 40 && colourGap(await wallPixel(page, 800, 260), wallColour) < 60; tries += 1) await page.waitForTimeout(100);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save the picture" }).click()]);
+  const file = join(outDir, "wall-saved.jpg");
+  await download.saveAs(file);
+  assert(download.suggestedFilename() === "101-cast-stone-on-my-wall.jpg", `file name ${download.suggestedFilename()}`);
+  const { createRequire } = await import("node:module");
+  const sharp = createRequire(join(process.cwd(), "noop.js"))("sharp");
+  const { data, info } = await sharp(file).raw().toBuffer({ resolveWithObject: true });
+  // The wall at full size (1600 × 1200) with a caption strip beneath it.
+  assert(info.width === 1600 && info.height > 1200 && info.height < 1400, `saved picture is ${info.width} × ${info.height}`);
+  const at = (x, y) => Array.from(data.subarray((y * info.width + x) * info.channels, (y * info.width + x) * info.channels + 3));
+  assert(colourGap(at(800, 260), wallColour) >= 60, `no mantel in the saved picture: ${at(800, 260)}`);
+  assert(at(800, 800).every((channel) => channel < 70), `the firebox does not show through: ${at(800, 800)}`);
+  // The caption strip is pale with dark lettering on it somewhere along its middle line.
+  const stripY = Math.round((1200 + info.height) / 2);
+  let darkest = 255;
+  for (let x = 20; x < 1200; x += 1) darkest = Math.min(darkest, at(x, stripY)[0]);
+  assert(at(1590, stripY)[0] > 230 && darkest < 110, `caption strip: edge ${at(1590, stripY)}, darkest ${darkest}`);
+  await closePage(page);
+  return `${info.width} × ${info.height}`;
+});
+
+await check("wall preview: the live view builds a 3D file at the size on screen, fixed to true scale, for the floor", async () => {
+  const page = await placeOnSampleWall(desktop);
+  for (let i = 0; i < 4; i += 1) await page.getByRole("button", { name: "Width: larger" }).click();
+  await page.getByRole("button", { name: "See it at true size in your room" }).click();
+  await page.getByRole("heading", { name: "At true size in your room" }).waitFor();
+  await page.waitForFunction(() => document.querySelector("model-viewer")?.loaded === true, null, { timeout: 30000 });
+  const model = await page.evaluate(() => {
+    const viewer = document.querySelector("model-viewer");
+    const size = viewer.getDimensions();
+    return { width: size.x / 0.0254, height: size.y / 0.0254, modes: viewer.getAttribute("ar-modes"), scale: viewer.getAttribute("ar-scale"), placement: viewer.getAttribute("ar-placement"), src: viewer.src };
+  });
+  // 57.5 + 4 in wide. In height the size tag stands 1.5 in above the piece and is 2.5 in tall: 44.8 + 4 in.
+  assert(Math.abs(model.width - 61.505) < 0.05, `the 3D file is ${model.width.toFixed(2)} in wide, expected 61.51`);
+  assert(Math.abs(model.height - 48.83) < 0.05, `the 3D file is ${model.height.toFixed(2)} in tall with its tag, expected 48.83`);
+  assert(model.scale === "fixed" && model.placement === "floor" && model.modes === "webxr quick-look", `AR settings ${JSON.stringify(model)}`);
+  assert(model.src.startsWith("blob:"), "the 3D file was not built in the browser");
+  // Resizing rebuilds it.
+  await page.getByRole("button", { name: "Width: smaller" }).click();
+  await page.waitForFunction((old) => { const v = document.querySelector("model-viewer"); return v && v.src !== old && v.loaded === true; }, model.src, { timeout: 30000 });
+  const narrower = await page.evaluate(() => document.querySelector("model-viewer").getDimensions().x / 0.0254);
+  assert(Math.abs(narrower - 60.505) < 0.05, `after one inch narrower the 3D file is ${narrower.toFixed(2)} in wide`);
+  // This browser has no AR: the page says what is needed instead of offering a button that does nothing.
+  await page.getByText("Standing it in the room needs a phone or tablet with AR", { exact: false }).waitFor({ timeout: 10000 });
+  assert((await page.getByRole("button", { name: "Open the camera view" }).count()) === 0, "an AR button is offered where there is no AR");
+  await closePage(page);
+  return `${model.width.toFixed(2)} × ${model.height.toFixed(2)} in`;
+});
+
+await check("wall preview: Send carries the piece, its sizes and the visitor's own measurement into the inquiry form", async () => {
+  const page = await placeOnSampleWall(mobile);
+  await page.getByRole("button", { name: "Send this to 101 Cast Stone" }).click();
+  await page.waitForURL(/\/contact\?product=Milagro#inquiry$/);
+  await page.locator("#inquiry-message").waitFor();
+  await page.waitForFunction(() => document.querySelector("#inquiry-message")?.value.length > 0);
+  const message = await page.locator("#inquiry-message").inputValue();
+  assert(/^From the wall preview: the Milagro, about 58 in wide × 45 in tall, with an opening about 36 × 33 in\. These are estimates from a photo, give or take \d+ in\.\n\n$/.test(message), `message "${message}"`);
+  assert((await page.locator("#inquiry-product").inputValue()) === "Milagro", "the piece was not carried over");
+  assert((await page.getByLabel("Project type").inputValue()) === "Fireplace mantel", "project type not set");
+  // 36 is what the visitor measured and typed; the estimate itself goes nowhere but the message.
+  assert((await page.getByLabel("Width (in)").inputValue()) === "36" && (await page.getByLabel("Height (in)").inputValue()) === "", "firebox fields");
+  // Handed over once: a reload starts clean.
+  await page.reload();
+  await page.locator("#inquiry-message").waitFor();
+  await page.waitForTimeout(300);
+  assert((await page.locator("#inquiry-message").inputValue()) === "", "the hand-off was applied a second time");
+  await closePage(page);
+});
+
+await check("a piece with a cut-out links to the wall preview with itself chosen; other pieces do not", async () => {
+  const page = await desktop.newPage();
+  await page.goto(baseUrl + "/collections/milagro");
+  const href = await page.getByRole("link", { name: "See It on Your Wall" }).getAttribute("href");
+  assert(href === "/on-your-wall?piece=milagro", `link ${href}`);
+  await page.goto(baseUrl + "/on-your-wall?piece=contemporary-surround");
+  await page.getByRole("button", { name: "Try it on a sample wall" }).click();
+  await page.getByRole("button", { name: "Place a piece" }).click();
+  assert((await page.locator("#wall-piece").inputValue()) === "contemporary-surround", "the linked piece was not the one placed");
+  await page.goto(baseUrl + "/collections/provence");
+  assert((await page.getByRole("link", { name: "See It on Your Wall" }).count()) === 0, "Provence has no cut-out but links to the wall preview");
+  await page.goto(baseUrl + "/collections");
+  assert((await page.getByRole("link", { name: /See a mantel on your own wall/ }).getAttribute("href")) === "/on-your-wall", "catalogue link");
+  await closePage(page);
+});
+
 await browser.close();
 writeFileSync(join(outDir, "flows.json"), JSON.stringify(results, null, 2));
 console.log(`${results.filter((r) => r.ok).length}/${results.length} passed`);
