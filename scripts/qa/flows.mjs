@@ -1,5 +1,6 @@
 // End-to-end customer-flow checks against a running build.
 // Usage (against a running build): node scripts/qa/flows.mjs <baseUrl> <outDir>
+// QA_ONLY="live" runs just the checks with that in their name.
 import { launchBrowser, warmImages } from "./browser.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,8 +9,10 @@ const baseUrl = process.argv[2] ?? "http://localhost:3001";
 const outDir = process.argv[3] ?? "./flows-out";
 mkdirSync(outDir, { recursive: true });
 
+const only = process.env.QA_ONLY ?? "";
 const results = [];
 async function check(name, fn) {
+  if (!name.includes(only)) return;
   let result;
   try {
     const detail = await fn();
