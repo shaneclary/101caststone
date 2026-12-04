@@ -94,7 +94,7 @@ export default function Home() {
               return (
                 <li key={key}>
                   <Link href={`/collections#${key}`} className="group block no-underline">
-                    <div className="relative aspect-[4/5] overflow-hidden rounded bg-ivory-200">
+                    <div className="relative aspect-[4/3] overflow-hidden rounded bg-ivory-200">
                       {/* Decorative: the link is named by its heading */}
                       <Image src={image} alt="" fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 300px" className="img-drift object-cover" />
                     </div>
