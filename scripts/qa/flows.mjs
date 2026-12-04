@@ -224,6 +224,18 @@ await check("the short /intake address lands on the inquiry form", async () => {
   assert(response.status === 307 && location.endsWith("/contact#inquiry"), `${response.status} -> ${location}`);
 });
 
+// This build has no database configured (portal-flows.mjs covers the build that has one).
+await check("without a database: the portal says it is not connected and the form offers no attachments", async () => {
+  const page = await mobile.newPage();
+  await page.goto(baseUrl + "/portal");
+  await page.getByRole("heading", { name: "The portal isn’t connected yet" }).waitFor();
+  assert((await page.locator("footer").count()) === 0, "site footer on the portal");
+  await page.goto(baseUrl + "/contact");
+  assert((await page.getByText("Photos or drawings").count()) === 0, "attachments offered without storage");
+  assert((await page.getByText(/have inspiration images or drawings to share/).count()) === 1, "the email line for drawings is gone");
+  await closePage(page);
+});
+
 await check("no page scrolls sideways on a phone, a tablet (portrait and landscape) or a laptop", async () => {
   const wide = [];
   for (const width of [360, 768, 1024, 1280]) {
