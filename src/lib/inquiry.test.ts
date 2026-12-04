@@ -227,3 +227,75 @@ test("accepts stone masonry as a project type, listed after functional elements"
   assert.equal(composeInquiryEmail(outcome.inquiry).subject, "Project inquiry: Stone masonry (Ana)");
   assert.equal(PROJECT_TYPE_OPTIONS.indexOf("Stone masonry"), PROJECT_TYPE_OPTIONS.indexOf("Functional elements") + 1);
 });
+
+test("company and the firebox opening are optional, and kept when given", () => {
+  const without = validateInquiry(complete);
+  assert.equal(without.ok, true);
+  if (!without.ok) return;
+  assert.equal(without.inquiry.company, "");
+  assert.equal(without.inquiry.fireboxWidth, "");
+  assert.equal(without.inquiry.fireboxHeight, "");
+
+  const withAll = validateInquiry({ ...complete, company: " Marsh Design ", fireboxWidth: " 42.5 ", fireboxHeight: "30" });
+  assert.equal(withAll.ok, true);
+  if (!withAll.ok) return;
+  assert.equal(withAll.inquiry.company, "Marsh Design");
+  assert.equal(withAll.inquiry.fireboxWidth, "42.5");
+  assert.equal(withAll.inquiry.fireboxHeight, "30");
+});
+
+test("firebox sizes must be plain inch numbers the database can store", () => {
+  for (const value of ["42", "42.5", "42.25", "7", "240"]) {
+    const outcome = validateInquiry({ ...complete, fireboxWidth: value });
+    assert.equal(outcome.ok, true, `expected ${value} to be accepted`);
+  }
+  for (const value of ["wide", "0", "-3", "1000", "42.125", "42 1/2", "42in", "4e2"]) {
+    const outcome = validateInquiry({ ...complete, fireboxHeight: value });
+    assert.equal(outcome.ok, false, `expected ${value} to be rejected`);
+    if (outcome.ok) return;
+    assert.deepEqual(Object.keys(outcome.errors), ["fireboxHeight"]);
+  }
+});
+
+test("bounds the company length and keeps it on a single line", () => {
+  const long = validateInquiry({ ...complete, company: "x".repeat(121) });
+  assert.equal(long.ok, false);
+  const multiline = validateInquiry({ ...complete, company: "Marsh\r\nBcc: someone@example.com" });
+  assert.equal(multiline.ok, true);
+  if (!multiline.ok) return;
+  assert.equal(multiline.inquiry.company, "Marsh Bcc: someone@example.com");
+});
+
+test("lists the company after the role and the firebox opening after the installation line", () => {
+  const outcome = validateInquiry({
+    ...complete,
+    company: "Marsh Design",
+    installation: "Installation by your team",
+    fireboxWidth: "42.5",
+    fireboxHeight: "30",
+  });
+  assert.equal(outcome.ok, true);
+  if (!outcome.ok) return;
+  const lines = composeInquiryEmail(outcome.inquiry).text.split("\n");
+  assert.equal(lines[lines.indexOf("I am a: Homeowner") + 1], "Company: Marsh Design");
+  assert.equal(lines[lines.indexOf("Installation: Installation by your team") + 1], "Firebox opening: 42.5 in wide × 30 in high");
+
+  const widthOnly = validateInquiry({ ...complete, fireboxWidth: "36" });
+  assert.equal(widthOnly.ok, true);
+  if (!widthOnly.ok) return;
+  assert.match(composeInquiryEmail(widthOnly.inquiry).text, /^Firebox opening: 36 in wide$/m);
+  assert.doesNotMatch(composeInquiryEmail(validateInquiryOrThrow(complete)).text, /Firebox|Company/);
+});
+
+test("mentions attachments in the email so a reader knows to look in the portal", () => {
+  const inquiry = validateInquiryOrThrow(complete);
+  assert.doesNotMatch(composeInquiryEmail(inquiry).text, /attach/i);
+  assert.match(composeInquiryEmail(inquiry, { attachmentCount: 1 }).text, /^1 file attached; see the inquiry in the portal\.$/m);
+  assert.match(composeInquiryEmail(inquiry, { attachmentCount: 3 }).text, /^3 files attached; see the inquiry in the portal\.$/m);
+});
+
+function validateInquiryOrThrow(input: unknown) {
+  const outcome = validateInquiry(input);
+  if (!outcome.ok) throw new Error(`expected a valid inquiry: ${JSON.stringify(outcome.errors)}`);
+  return outcome.inquiry;
+}

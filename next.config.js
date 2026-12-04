@@ -58,6 +58,8 @@ const nextConfig = {
       ...to('/about', ['/about-us']),
       // Not permanent, so it can be repointed if a dedicated page is added later
       ...to('/works', ['/testimonials'], false),
+      // A short address to hand to a customer; the intake form is the contact page's Project Inquiry
+      ...to('/contact#inquiry', ['/intake'], false),
     ];
   },
   // webpack: (config) => {

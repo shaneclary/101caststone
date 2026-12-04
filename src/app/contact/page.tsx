@@ -3,6 +3,7 @@ import Link from "next/link";
 import SectionTitle from "@/components/SectionTitle";
 import InquiryForm from "@/components/InquiryForm";
 import { showroom } from "@/data/company";
+import { backend } from "@/lib/backend";
 
 export const metadata: Metadata = {
   title: "Contact & Visit the Atascadero Showroom",
@@ -96,7 +97,7 @@ export default function Contact({ searchParams }: { searchParams: { product?: st
             </p>
             <InquiryForm initialProduct={product} />
             <p className="mt-6 border-t border-ecru pt-6 text-small text-clay">
-              Prefer email, or have inspiration images or drawings to share?{" "}
+              {backend ? "Prefer email?" : "Prefer email, or have inspiration images or drawings to share?"}{" "}
               <a href="mailto:info@101caststone.com" className="text-link underline decoration-nickel underline-offset-4">
                 info@101caststone.com
               </a>

@@ -218,6 +218,12 @@ await check("home: featured tiles link to works; no dead buttons", async () => {
   await closePage(page);
 });
 
+await check("the short /intake address lands on the inquiry form", async () => {
+  const response = await fetch(baseUrl + "/intake", { redirect: "manual" });
+  const location = response.headers.get("location") ?? "";
+  assert(response.status === 307 && location.endsWith("/contact#inquiry"), `${response.status} -> ${location}`);
+});
+
 await check("no page scrolls sideways on a phone, a tablet (portrait and landscape) or a laptop", async () => {
   const wide = [];
   for (const width of [360, 768, 1024, 1280]) {

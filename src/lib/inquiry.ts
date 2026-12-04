@@ -25,11 +25,14 @@ export type InquiryField =
   | "email"
   | "phone"
   | "role"
+  | "company"
   | "projectType"
   | "product"
   | "location"
   | "timeline"
   | "installation"
+  | "fireboxWidth"
+  | "fireboxHeight"
   | "message";
 
 export type Inquiry = Record<InquiryField, string>;
@@ -45,11 +48,14 @@ const MAX_LENGTH: Record<InquiryField, number> = {
   email: 254,
   phone: 40,
   role: 60,
+  company: 120,
   projectType: 60,
   product: 120,
   location: 120,
   timeline: 60,
   installation: 60,
+  fireboxWidth: 6,
+  fireboxHeight: 6,
   message: 5000,
 };
 
@@ -58,11 +64,14 @@ const SINGLE_LINE_FIELDS: InquiryField[] = [
   "email",
   "phone",
   "role",
+  "company",
   "projectType",
   "product",
   "location",
   "timeline",
   "installation",
+  "fireboxWidth",
+  "fireboxHeight",
 ];
 
 const OPTION_FIELDS: Partial<Record<InquiryField, readonly string[]>> = {
@@ -73,6 +82,11 @@ const OPTION_FIELDS: Partial<Record<InquiryField, readonly string[]>> = {
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Firebox opening, in inches: a plain number with up to two decimals, as the database stores it.
+const INCH_FIELDS: InquiryField[] = ["fireboxWidth", "fireboxHeight"];
+const INCHES_PATTERN = /^\d{1,3}(\.\d{1,2})?$/;
+const MAX_INCHES = 300;
 
 function readField(source: Record<string, unknown>, field: InquiryField): string {
   const raw = source[field];
@@ -101,6 +115,12 @@ export function validateInquiry(input: unknown): ValidationOutcome {
   for (const field of Object.keys(MAX_LENGTH) as InquiryField[]) {
     if (inquiry[field].length > MAX_LENGTH[field]) errors[field] = `Please keep this under ${MAX_LENGTH[field]} characters.`;
   }
+  for (const field of INCH_FIELDS) {
+    const value = inquiry[field];
+    if (value && !(INCHES_PATTERN.test(value) && Number(value) > 0 && Number(value) <= MAX_INCHES)) {
+      errors[field] = "Please enter inches as a number, for example 42.5.";
+    }
+  }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   const honeypot = typeof source.website === "string" ? source.website.trim() : "";
@@ -112,6 +132,7 @@ const BODY_LABELS: [InquiryField, string][] = [
   ["email", "Email"],
   ["phone", "Phone"],
   ["role", "I am a"],
+  ["company", "Company"],
   ["projectType", "Project type"],
   ["product", "Product"],
   ["location", "Project location"],
@@ -119,10 +140,23 @@ const BODY_LABELS: [InquiryField, string][] = [
   ["installation", "Installation"],
 ];
 
-export function composeInquiryEmail(inquiry: Inquiry): { subject: string; text: string } {
+function fireboxLine(inquiry: Inquiry): string {
+  const sizes = [
+    inquiry.fireboxWidth && `${inquiry.fireboxWidth} in wide`,
+    inquiry.fireboxHeight && `${inquiry.fireboxHeight} in high`,
+  ].filter(Boolean);
+  return sizes.length > 0 ? `Firebox opening: ${sizes.join(" × ")}` : "";
+}
+
+/** `attachmentCount` is for the studio's copy: the files themselves stay in the portal, not in the email. */
+export function composeInquiryEmail(inquiry: Inquiry, options: { attachmentCount?: number } = {}): { subject: string; text: string } {
   const topic = inquiry.product || inquiry.projectType;
   const subject = topic ? `Project inquiry: ${topic} (${inquiry.name})` : `Project inquiry (${inquiry.name})`;
   const details = BODY_LABELS.filter(([field]) => inquiry[field]).map(([field, label]) => `${label}: ${inquiry[field]}`);
+  const firebox = fireboxLine(inquiry);
+  if (firebox) details.push(firebox);
+  const attached = options.attachmentCount ?? 0;
+  if (attached > 0) details.push(`${attached} ${attached === 1 ? "file" : "files"} attached; see the inquiry in the portal.`);
   return { subject, text: `${details.join("\n")}\n\n${inquiry.message}` };
 }
 
