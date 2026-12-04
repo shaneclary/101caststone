@@ -26,11 +26,13 @@ mkdirSync(outDir, { recursive: true });
 
 const real = !!process.env.QA_STAFF_EMAIL;
 let stub = null;
+let buckets = { inquiry: "inquiry-files", media: "piece-media" }; // prefixed when the build targets a shared project
 let staff = { email: process.env.QA_STAFF_EMAIL, password: process.env.QA_STAFF_PASSWORD };
 let stranger = process.env.QA_OTHER_EMAIL ? { email: process.env.QA_OTHER_EMAIL, password: process.env.QA_OTHER_PASSWORD } : null;
 if (!real) {
   const module = await import("./supabase-stub.mjs");
   stub = await module.startStub();
+  buckets = { inquiry: module.INQUIRY_BUCKET, media: module.MEDIA_BUCKET };
   staff = module.STAFF;
   stranger = module.STRANGER;
 }
@@ -167,7 +169,7 @@ await check("intake: a mantel inquiry with measurements, a photo and a plan is r
     assert(saved, "inquiry not stored");
     assert(saved.company === "Doe Design Studio" && saved.product === "Provence" && saved.project_type === "Fireplace mantel", `stored fields ${JSON.stringify(saved)}`);
     assert(saved.firebox_width_in === 42.5 && saved.firebox_height_in === 30, `firebox ${saved.firebox_width_in} × ${saved.firebox_height_in}`);
-    const files = state.objects.filter((object) => object.key.startsWith(`inquiry-files/${saved.upload_key}/`));
+    const files = state.objects.filter((object) => object.key.startsWith(`${buckets.inquiry}/${saved.upload_key}/`));
     assert(files.length === 2, `stored files ${JSON.stringify(files)}`);
     assert(files.some((file) => file.key.endsWith("/1-living-room.jpg") && file.type === "image/jpeg" && file.size > 10000), `photo ${JSON.stringify(files)}`);
     assert(files.some((file) => file.key.endsWith("/2-plan.pdf") && file.type === "application/pdf"), `plan ${JSON.stringify(files)}`);
@@ -367,9 +369,9 @@ await check("portal: scan a piece on a phone — record in the page, name it, up
     assert(piece && piece.product_slug === "heritage" && piece.category === "Fireplace Mantels" && piece.width_in === 72 && piece.height_in === 54.5 && piece.location === "Showroom", `piece ${JSON.stringify(piece)}`);
     const media = state.piece_media.filter((row) => row.piece_id === piece.id);
     assert(media.length === 1 && media[0].kind === "video" && media[0].duration_seconds >= 3 && media[0].width_px > 0, `media ${JSON.stringify(media)}`);
-    const stored = state.objects.find((object) => object.key === `piece-media/${media[0].storage_path}`);
+    const stored = state.objects.find((object) => object.key === `${buckets.media}/${media[0].storage_path}`);
     assert(stored && stored.size === media[0].size_bytes && /^video\/(mp4|webm)$/.test(stored.type), `stored ${JSON.stringify(stored)}`);
-    assert(state.objects.some((object) => object.key === `piece-media/${media[0].thumb_path}` && object.type === "image/jpeg"), "thumbnail not stored");
+    assert(state.objects.some((object) => object.key === `${buckets.media}/${media[0].thumb_path}` && object.type === "image/jpeg"), "thumbnail not stored");
     return `recorded ${stored.type}, ${Math.round(stored.size / 1024)} KB, ${media[0].duration_seconds}s, ${media[0].width_px}×${media[0].height_px}`;
   }
   await page.close();
@@ -478,7 +480,7 @@ await check("portal: details are edited and saved; a bad size is refused; a phot
     const piece = state.pieces.find((row) => row.name === pieceName);
     assert(piece.depth_in === 12 && piece.color === "Limestone" && piece.texture === "Old World" && piece.notes === "By the front window.", `piece ${JSON.stringify(piece)}`);
     assert(!state.piece_media.some((row) => row.kind === "photo"), "photo row still there");
-    assert(!state.objects.some((object) => object.key.startsWith("piece-media/") && /\.(jpg|JPG)$/.test(object.key) && !object.key.includes(".thumb.")), "photo file still stored");
+    assert(!state.objects.some((object) => object.key.startsWith(`${buckets.media}/`) && /\.(jpg|JPG)$/.test(object.key) && !object.key.includes(".thumb.")), "photo file still stored");
   }
   await page.close();
 });

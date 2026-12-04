@@ -49,6 +49,29 @@ Flood limits on the form, also in the database: 5 inquiries an hour from one ema
    `INQUIRY_FROM_EMAIL` as described in `.env.example`. Until then a new inquiry appears in the portal
    and nowhere else, so someone has to look.
 
+## In a project shared with other sites
+
+When the site has no Supabase project of its own, it can live inside one that other sites use, under a name
+of its own (the pilot does: project `slbk-platform`, name `caststone`). Its tables and functions go in a schema
+of that name instead of `public`, its two buckets become `<name>-inquiry-files` and `<name>-piece-media`, and
+its storage policies carry the name. Nothing of the other sites is touched, and tools that manage `public`
+(Prisma there) never see it.
+
+```bash
+node supabase/tools/shared-install.mjs caststone            # the install: run its output once (SQL editor)
+node supabase/tools/shared-install.mjs caststone tests      # the access tests for that install; they roll back
+node supabase/tools/shared-install.mjs caststone teardown   # removes it whole (empty the two buckets first)
+supabase/tests/run-local.sh caststone                       # all three on a local Postgres
+```
+
+Then steps 3 to 7 above, with one more variable in step 3: `NEXT_PUBLIC_SUPABASE_SCHEMA=caststone`. In step 5
+the table is `caststone.staff_emails`.
+
+What sharing means: logins are one pool for every site in the project (an account made for this portal exists
+for the others too, though each site's own rules decide what it may see), and storage and transfer limits are
+the organization's, shared by all of them. To move to a project of its own later: run the plain migration there,
+copy the rows and files across, change the three variables, then run the teardown here.
+
 ## Limits to know about
 
 - **File size.** The `piece-media` bucket accepts 50 MB per file, the Supabase Free plan's ceiling.

@@ -24,9 +24,14 @@ const users = [
   { id: randomUUID(), ...STRANGER, staff: false },
 ];
 const tables = { inquiries: [], pieces: [], piece_media: [] };
+// The site may be built for a project shared with other sites: tables under a schema of its own, buckets
+// prefixed with the same name (NEXT_PUBLIC_SUPABASE_SCHEMA, src/lib/backend.ts). The stand-in then insists on both.
+const SCHEMA = process.env.NEXT_PUBLIC_SUPABASE_SCHEMA || "public";
+export const INQUIRY_BUCKET = `${SCHEMA === "public" ? "" : `${SCHEMA}-`}inquiry-files`;
+export const MEDIA_BUCKET = `${SCHEMA === "public" ? "" : `${SCHEMA}-`}piece-media`;
 const buckets = {
-  "inquiry-files": { limit: 15 * MB, types: ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"] },
-  "piece-media": { limit: 50 * MB, types: ["video/mp4", "video/quicktime", "video/webm", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"] },
+  [INQUIRY_BUCKET]: { limit: 15 * MB, types: ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"] },
+  [MEDIA_BUCKET]: { limit: 50 * MB, types: ["video/mp4", "video/quicktime", "video/webm", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"] },
 };
 const objects = new Map(); // "bucket/name" -> { bytes, type, created }
 const resumable = new Map(); // id -> { bucket, name, type, length, chunks, offset }
@@ -96,12 +101,12 @@ const storageError = (response, status, error, message) => send(response, status
 // ------------------------------------------------------------------ storage rules
 
 function mayUpload(caller, bucket, name) {
-  if (bucket === "piece-media") return !!caller?.staff;
-  if (bucket !== "inquiry-files") return false;
+  if (bucket === MEDIA_BUCKET) return !!caller?.staff;
+  if (bucket !== INQUIRY_BUCKET) return false;
   const [folder, ...rest] = name.split("/");
   if (rest.length !== 1) return false;
   const inquiry = tables.inquiries.find((row) => row.upload_key === folder);
-  const already = [...objects.keys()].filter((key) => key.startsWith(`inquiry-files/${folder}/`)).length;
+  const already = [...objects.keys()].filter((key) => key.startsWith(`${INQUIRY_BUCKET}/${folder}/`)).length;
   return !!inquiry && Date.now() - new Date(inquiry.created_at).getTime() < 30 * 60 * 1000 && already < 6;
 }
 
@@ -181,6 +186,11 @@ const server = createServer(async (request, response) => {
     if (path === "/auth/v1/logout") return send(response, 204);
     if (path === "/auth/v1/user") return caller ? send(response, 200, publicUser(caller)) : send(response, 401, { msg: "not signed in" });
 
+    // ---- the Data API serves one schema here; a request for another is refused the way PostgREST refuses it
+    if (path.startsWith("/rest/v1/") && (request.headers["content-profile"] ?? request.headers["accept-profile"] ?? "public") !== SCHEMA) {
+      return send(response, 406, { code: "PGRST106", message: `The schema must be one of the following: ${SCHEMA}` });
+    }
+
     // ---- functions
     if (path === "/rest/v1/rpc/is_staff") return send(response, 200, !!caller?.staff);
     if (path === "/rest/v1/rpc/submit_inquiry") {
@@ -229,7 +239,7 @@ const server = createServer(async (request, response) => {
           if (table === "inquiries") throw new Error("stub: inquiries are created through submit_inquiry");
           if (table === "pieces") return { id: randomUUID(), created_at: now(), updated_at: now(), created_by: caller.id, ...PIECE_DEFAULTS, ...input };
           if (!String(input.storage_path).startsWith(`${input.piece_id}/`)) throw new Error("stub: media path outside the piece's folder");
-          if (!objects.has(`piece-media/${input.storage_path}`)) throw new Error(`stub: media row for a file that was never stored: ${input.storage_path}`);
+          if (!objects.has(`${MEDIA_BUCKET}/${input.storage_path}`)) throw new Error(`stub: media row for a file that was never stored: ${input.storage_path}`);
           return { created_at: now(), ...input };
         });
         tables[table].push(...created);

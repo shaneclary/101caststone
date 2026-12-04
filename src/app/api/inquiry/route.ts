@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { INQUIRY_EMAIL, composeInquiryEmail, validateInquiry, type Inquiry } from "@/lib/inquiry";
 import { ATTACHMENT_MAX_FILES } from "@/lib/uploads";
-import { backend } from "@/lib/backend";
+import { DB_SCHEMA, backend } from "@/lib/backend";
 import type { Database } from "@/lib/database.types";
 
 // Generous for a 5,000-character message plus the other fields, small enough to refuse junk early.
@@ -66,6 +66,7 @@ async function saveInquiry(inquiry: Inquiry): Promise<{ uploadKey: string } | nu
   try {
     const supabase = createClient<Database>(backend.url, backend.key, {
       auth: { persistSession: false, autoRefreshToken: false },
+      db: { schema: DB_SCHEMA as "public" },
     });
     const { data, error } = await supabase.rpc("submit_inquiry", { inquiry });
     if (error) {
