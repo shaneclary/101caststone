@@ -864,6 +864,39 @@ await check("a piece with a cut-out links to the wall preview with itself chosen
   await closePage(page);
 });
 
+await check("wall pieces added later (Pacifica, Royal Acanthus, Tangled): each sizes to a 36 in opening, is drawn from its own picture, goes to the live view at that size, and is linked from its own page", async () => {
+  // Known answers: the picture's width ÷ its opening's width × 36 in, and likewise for the height (src/data/wall-pieces.ts).
+  const pieces = [
+    { slug: "pacifica", name: "Pacifica", estimate: "About 69 in wide × 54 in tall", opening: "Opening about 36 × 28 in.", widthIn: (36 * 998) / 524, perPixel: 36 / 524 },
+    { slug: "royal-acanthus", name: "Royal Acanthus", estimate: "About 76 in wide × 47 in tall", opening: "Opening about 36 × 23 in.", widthIn: (36 * 1110) / 524, perPixel: 36 / 524 },
+    { slug: "tangled", name: "Tangled", estimate: "About 72 in wide × 53 in tall", opening: "Opening about 36 × 30 in.", widthIn: (36 * 781) / 390, perPixel: 36 / 390 },
+  ];
+  for (const piece of pieces) {
+    const page = await placeOnSampleWall(desktop, piece.slug);
+    assert((await page.locator("#wall-piece").inputValue()) === piece.slug, `the ${piece.name} was not the piece placed`);
+    assert((await wallEstimate(page)) === piece.estimate, `the ${piece.name}: ${await wallEstimate(page)}`);
+    const note = await page.locator("#wall-estimate-note").innerText();
+    assert(note.startsWith(piece.opening), `the ${piece.name}: "${note}"`);
+    const picture = await page.evaluate((slug) => performance.getEntriesByType("resource").some((entry) => entry.name.endsWith(`/images/wall/${slug}.webp`)), piece.slug);
+    assert(picture, `the ${piece.name}'s picture was never fetched`);
+    // The sample wall's firebox shows through the opening.
+    const through = await wallPixel(page, 800, 900);
+    assert(through.every((channel) => channel < 70), `the ${piece.name}'s opening is not see-through: ${through}`);
+    await page.screenshot({ path: join(outDir, `wall-piece-${piece.slug}.png`) });
+
+    await page.getByRole("button", { name: "See it at true size in your room" }).click();
+    const viewer = await viewerSize(page);
+    // On the wall the file is the piece plus its shadow's margin (48 of the picture's pixels) on each side.
+    const expected = piece.widthIn + 2 * 48 * piece.perPixel;
+    assert(Math.abs(viewer.width - expected) < 0.05, `the ${piece.name} in the live view is ${viewer.width.toFixed(2)} in wide, expected ${expected.toFixed(2)}`);
+
+    await page.goto(`${baseUrl}/collections/${piece.slug}`);
+    const href = await page.getByRole("link", { name: "See It on Your Wall" }).getAttribute("href");
+    assert(href === `/on-your-wall?piece=${piece.slug}`, `the ${piece.name}'s page links to ${href}`);
+    await closePage(page);
+  }
+});
+
 await browser.close();
 writeFileSync(join(outDir, "flows.json"), JSON.stringify(results, null, 2));
 console.log(`${results.filter((r) => r.ok).length}/${results.length} passed`);
