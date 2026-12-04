@@ -47,6 +47,29 @@ Each is a design from the catalogue, cut out of its own photo and straightened t
 | --- | --- | --- |
 | Milagro | `public/images/products/milagro/card.jpg` | `specs/milagro.json` |
 | Contemporary Surround | `public/images/products/contemporary-surround/card.jpg` | `specs/contemporary-surround.json` |
+| Pacifica | `public/images/products/pacifica/card.jpg` | `specs/pacifica.json` |
+| Royal Acanthus | `public/images/products/royal-acanthus/06.jpg` | `specs/royal-acanthus.json` |
+| Tangled | `public/images/products/tangled/01.jpg` | `specs/tangled.json` |
+
+What counts as the opening: the firebox itself, where the photo shows black. Stone facing between
+the legs and the firebox stays in the picture, as it is in the photo.
+
+### Mantels without a cut-out, and why
+
+Every catalogue photo of these was looked at (December 2026). None gives a clean front view.
+
+| Piece | What the photos have | What would do |
+| --- | --- | --- |
+| Cambridge | `02.jpg` is front-on but hazy and dim; the rest are angled or have furniture in front | one clear front-on photo |
+| Chateau | no photo at all | any photo |
+| Genoa | `01.jpg` is angled and the stone is blotched (fresh install); `02.jpg` is hazy | one clear front-on photo |
+| Heritage | `02.jpg` is front-on but blurred, with a strong yellow cast and a dark right side | one clear front-on photo |
+| Provence | `02.jpg` is close to front-on, but taken off-centre: the two legs come out different shapes | one photo from dead centre |
+| Santa Barbara | both photos are angled, with stools and ornaments in front | one clear front-on photo |
+
+A photo that works: taken from straight in front at about the height of the shelf, the whole piece
+in view with a little wall around it, nothing standing in front of it or on the shelf, in even
+daylight. The staff portal takes photos of a piece from a phone; that is the place to add them.
 
 To add a piece:
 
@@ -68,8 +91,11 @@ To add a piece:
    `node -e "require('sharp')('/tmp/wall/<slug>.png').webp({ quality: 88, alphaQuality: 100 }).toFile('public/images/wall/<slug>.webp')"`
 6. Grid the cut-out itself and read off, in its pixels: the bands that must not stretch (`slice`)
    and the opening. Put each band's edge on a straight run of the profile, clear of any corner or
-   moulding return. Add the entry to `src/data/wall-pieces.ts`.
-7. `npm test`, then the browser checks (`docs/BACKEND.md` has the commands).
+   moulding return. The part left to stretch must lie inside the opening, and should fall on
+   something plain: a carved bracket stretched to twice its height looks wrong, a plinth does not.
+   Add the entry to `src/data/wall-pieces.ts`.
+7. `npm test` (`src/data/wall-pieces.test.ts` holds every piece to its picture's size and to the
+   rule above), then the browser checks (`docs/BACKEND.md` has the commands).
 
 Needs Python 3 with OpenCV (`cv2`), NumPy and Pillow, and the project's own `sharp`.
 
