@@ -24,6 +24,7 @@ import {
   formatBytes,
 } from "@/lib/uploads";
 import { INQUIRY_FILES_BUCKET, backend } from "@/lib/backend";
+import { WALL_HANDOFF_KEY, handoffImageBytes, handoffMessage, readHandoff } from "@/lib/wall-handoff";
 
 type FormValues = Inquiry & { website: string };
 type Status = "editing" | "sending" | "uploading" | "sent" | "fallback";
@@ -118,6 +119,29 @@ export default function InquiryForm({ initialProduct }: { initialProduct?: strin
   const [filesFailed, setFilesFailed] = useState(0);
   // Screen-reader summary of validation errors; focus alone is silent when it lands on the field already focused.
   const [announcement, setAnnouncement] = useState("");
+
+  // Arriving from the wall preview ("Send this to 101 Cast Stone"): its sizes open the message and its
+  // picture is attached. Read once and removed, so a later visit to this form starts clean.
+  useEffect(() => {
+    let stored: string | null = null;
+    try {
+      stored = sessionStorage.getItem(WALL_HANDOFF_KEY);
+      sessionStorage.removeItem(WALL_HANDOFF_KEY);
+    } catch {
+      return; // storage is switched off: nothing was handed over
+    }
+    const handoff = readHandoff(stored);
+    if (!handoff) return;
+    setValues((current) => ({
+      ...current,
+      projectType: current.projectType || (handoff.opening ? MANTEL_PROJECT : ""),
+      // Only the visitor's own tape measure goes in the measurement field; the estimate stays in the message.
+      fireboxWidth: current.fireboxWidth || handoff.fireboxWidth,
+      message: current.message || `${handoffMessage(handoff)}\n\n`,
+    }));
+    const picture = backend ? handoffImageBytes(handoff) : null;
+    if (picture) setFiles((current) => (current.length > 0 ? current : [new File([picture as BlobPart], "wall-preview.jpg", { type: "image/jpeg" })]));
+  }, []);
 
   const showCompany = TRADE_ROLES.includes(values.role);
   const showFirebox = values.projectType === MANTEL_PROJECT;
