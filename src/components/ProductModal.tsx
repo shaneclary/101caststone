@@ -2,94 +2,95 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import Image from "next/image";
+import Link from "next/link";
+import PhotoGallery from "@/components/PhotoGallery";
+import { focusGalleryOnOpen, revealFocusedControl } from "@/components/dialogFocus";
+import { ProductOptions } from "@/components/ProductSpec";
+import { isFireplaceProduct, slugify, type Product } from "@/data/products";
 
 interface ProductModalProps {
-  item: {
-    name: string;
-    description: string;
-    style: string;
-    image: string;
-  };
+  item: Product;
   category: string;
   children: React.ReactNode;
+  // Optional controlled mode (e.g. to sync with the URL hash); uncontrolled when omitted
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
-export default function ProductModal({ item, category, children }: ProductModalProps) {
+/** Quick view of a piece: photos, the description and the facts in brief; the product page carries the full specification. */
+export default function ProductModal({ item, category, children, open, onOpenChange }: ProductModalProps) {
+  const slug = slugify(item.name);
+  const isFireplace = isFireplaceProduct(slug);
   return (
-    <Dialog.Root>
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Trigger asChild>{children}</Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 data-[state=open]:animate-fade-in" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[95vw] max-w-4xl max-h-[90vh] overflow-y-auto bg-ivory rounded-xl shadow-2xl data-[state=open]:animate-fade-in-up">
-          {/* Close Button */}
-          <Dialog.Close className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/90 hover:bg-white flex items-center justify-center text-clay hover:text-basalt transition-colors shadow-md">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-basalt/70 backdrop-blur-sm data-[state=open]:animate-fade-in" />
+        <Dialog.Content
+          onOpenAutoFocus={focusGalleryOnOpen}
+          onFocus={revealFocusedControl}
+          className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[95vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded bg-ivory shadow-2xl supports-[height:100dvh]:max-h-[90dvh] data-[state=open]:animate-rise"
+        >
+          {/* Close Button: sticky so it stays reachable while the dialog scrolls; -mb-14 = mt-4 + h-10 */}
+          <Dialog.Close
+            aria-label="Close"
+            className="sticky top-4 z-10 float-right -mb-14 mr-4 mt-4 flex h-10 w-10 items-center justify-center rounded-full bg-ivory-50/90 text-basalt shadow-md hover:bg-ivory-50 hover:text-sienna-700"
+          >
+            <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path d="M18 6L6 18M6 6l12 12" />
             </svg>
           </Dialog.Close>
 
           <div className="md:flex">
-            {/* Image */}
-            <div className="md:w-1/2 relative aspect-square md:aspect-auto">
-              <Image
-                src={item.image}
-                alt={item.name}
-                fill
-                className="object-cover md:rounded-l-xl"
-                sizes="(max-width: 768px) 100vw, 50vw"
-              />
-            </div>
+            {/* Photos: contained (never cropped) on a toned panel that also shows while they load */}
+            {item.gallery && item.gallery.length > 0 ? (
+              <div className="md:w-1/2 md:p-6 md:pr-0">
+                <PhotoGallery
+                  photos={item.gallery}
+                  label={`${item.name} photos`}
+                  frameClassName="aspect-[4/3] md:aspect-square md:rounded"
+                  thumbsClassName="px-4 md:px-0"
+                  sizes="(max-width: 768px) 100vw, 430px"
+                  priority
+                />
+              </div>
+            ) : (
+              <div className="relative aspect-[4/3] bg-ivory-200 md:aspect-auto md:w-1/2">
+                <Image
+                  src={item.image}
+                  alt={`${item.name} – ${category}, cast stone`}
+                  fill
+                  className="object-contain md:rounded-l [@media(max-height:500px)]:object-top"
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                />
+              </div>
+            )}
 
             {/* Content */}
-            <div className="md:w-1/2 p-8 md:p-10">
-              <div className="text-sm text-sienna/70 bg-sienna/10 px-3 py-1 rounded inline-block mb-4">
-                {item.style}
-              </div>
-
-              <Dialog.Title className="font-display text-3xl md:text-4xl text-basalt mb-2">
-                {item.name}
-              </Dialog.Title>
-
-              <div className="text-sm text-clay/60 mb-6">{category}</div>
-
-              <Dialog.Description className="text-[16px] text-clay leading-relaxed mb-8">
-                {item.description}
-              </Dialog.Description>
-
-              {/* Features */}
-              <div className="border-t border-ecru pt-6 mb-8">
-                <h4 className="font-medium text-basalt mb-4">Available Options</h4>
-                <ul className="space-y-2 text-[15px] text-clay">
-                  <li className="flex items-start gap-2">
-                    <span className="text-sienna mt-1">•</span>
-                    <span>Custom dimensions to fit your space</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-sienna mt-1">•</span>
-                    <span>6 stone colors: Cream, Buff, Gray, Charcoal, Terra, White</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-sienna mt-1">•</span>
-                    <span>3 texture finishes: Classic, Old World, Rustic</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-sienna mt-1">•</span>
-                    <span>Hand-finished in Atascadero, California</span>
-                  </li>
-                </ul>
-              </div>
-
-              {/* CTA */}
-              <a
-                href={`/contact?product=${encodeURIComponent(item.name)}`}
-                className="btn no-underline inline-block w-full text-center"
-              >
-                Inquire About This Piece
-              </a>
-
-              <p className="text-[13px] text-clay/60 text-center mt-4">
-                We typically respond within 1-2 business days
+            <div className="p-8 md:w-1/2 md:p-10">
+              <p className="eyebrow mb-3">
+                {item.style} · {category}
               </p>
+
+              <Dialog.Title className="font-display text-3xl leading-tight text-basalt md:text-[2.25rem]">{item.name}</Dialog.Title>
+
+              <Dialog.Description className="mt-5 text-body text-clay">{item.description}</Dialog.Description>
+
+              <ProductOptions isFireplace={isFireplace} headingLevel={3} className="mt-8" />
+
+              <p className="mt-6 text-small">
+                <Link href={`/collections/${slug}`} className="text-link font-medium">
+                  Full page and specification<span className="sr-only"> for {item.name}</span>&nbsp;<span aria-hidden="true">→</span>
+                </Link>
+              </p>
+
+              {/* CTA: pinned to the bottom of the scrolling dialog on short screens */}
+              <div className="sticky bottom-0 -mx-8 mt-8 border-t border-ecru bg-ivory px-8 py-4 md:-mx-10 md:px-10">
+                <Link href={`/contact?product=${encodeURIComponent(item.name)}#inquiry`} className="btn btn-primary w-full">
+                  Inquire About This Piece
+                </Link>
+                <p className="mt-3 text-center text-caption text-clay">We typically respond within 1–2 business days.</p>
+              </div>
             </div>
           </div>
         </Dialog.Content>

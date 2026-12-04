@@ -1,303 +1,211 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
-import SectionTitle from "@/components/SectionTitle";
+import Link from "next/link";
+import ClosingCta from "@/components/ClosingCta";
 import ProductModal from "@/components/ProductModal";
+import SectionTitle from "@/components/SectionTitle";
+import { collections, groupByStyle, productSlugs, slugify, stoneColors, textureFinishes, type Product } from "@/data/products";
 
-const collections = {
-  mantels: {
-    title: "Fireplace Mantels",
-    description: "Hand-carved limestone mantels with classical proportions. Each surround designed not merely to frame a fire, but to anchor a room—proportioned to architecture, light, and the human scale of gathering.",
-    items: [
-      {
-        name: "Heritage",
-        description: "English Georgian tradition—restrained elegance, balanced proportions, and details that reveal themselves slowly.",
-        style: "Traditional",
-        image: "/images/collections/mantels/heritage.jpg"
-      },
-      {
-        name: "Provence",
-        description: "Inspired by the limestone farmhouses of southern France. Gentle curves replace sharp geometry, carrying the weathered grace of centuries.",
-        style: "French Country",
-        image: "/images/collections/mantels/provence.jpg"
-      },
-      {
-        name: "Pacifica",
-        description: "Clean lines meet California light. The Pacifica strips ornament to its essence, allowing the stone itself to speak.",
-        style: "Contemporary",
-        image: "/images/collections/mantels/pacifica.jpg"
-      },
-      {
-        name: "Cambridge",
-        description: "Academic elegance translated into stone. Gothic and Tudor traditions for libraries, studies, and rooms where serious thinking happens.",
-        style: "Tudor Gothic",
-        image: "/images/collections/mantels/cambridge.jpg"
-      },
-      {
-        name: "French Chateau",
-        description: "The grandeur of the Loire Valley. Ornate carved details—acanthus scrolls, shell motifs, classical moldings—unapologetic beauty.",
-        style: "Old World",
-        image: "/images/collections/mantels/french-chateau.jpg"
-      },
-      {
-        name: "Royal Acanthus",
-        description: "Deeply carved foliage spiraling from corbel brackets, creating interplay of light and shadow. Architecture as living sculpture.",
-        style: "Classical",
-        image: "/images/collections/mantels/royal-acanthus.jpg"
-      },
-      {
-        name: "Milagro",
-        description: "Spanish Colonial warmth meets California craft. Sun-baked simplicity of mission architecture with gentle arches.",
-        style: "Spanish Colonial",
-        image: "/images/collections/mantels/milagro.jpg"
-      },
-      {
-        name: "Tangled",
-        description: "Organic geometry carved in stone. Interlocking vine and branch motifs—naturalistic yet composed, wild yet controlled.",
-        style: "Arts & Crafts",
-        image: "/images/collections/mantels/tangled.jpg"
-      }
-    ]
-  },
-  architectural: {
-    title: "Architectural Elements",
-    description: "Load-bearing elegance in classical orders. Columns, corbels, and capitals engineered for structural integrity while maintaining proportions used since antiquity.",
-    items: [
-      {
-        name: "Columns",
-        description: "Doric, Ionic, and Corinthian orders. Entasis curves calculated to the same ratios used in antiquity, capitals carved with jeweler's precision.",
-        style: "Classical Orders",
-        image: "/images/collections/architectural/columns.jpg"
-      },
-      {
-        name: "Corbels",
-        description: "Where structure meets ornament. Brackets that support physical loads while carrying visual weight—from simple chamfered blocks to ornate acanthus scrolls.",
-        style: "Functional Art",
-        image: "/images/collections/architectural/corbels.jpg"
-      },
-      {
-        name: "Balustrades",
-        description: "Defining the edge where terrace meets sky. Turned balusters and carved rail systems bringing Italian villa proportions to California gardens.",
-        style: "Garden & Entry",
-        image: "/images/collections/architectural/balustrades.jpg"
-      },
-      {
-        name: "Pilaster Caps",
-        description: "Where the pilaster meets the entablature, proportion becomes critical. All classical orders available, sized to match pilaster widths.",
-        style: "Classical Details",
-        image: "/images/collections/architectural/pilaster-caps.jpg"
-      },
-      {
-        name: "Crown Molding",
-        description: "The crown completes the composition. Profiles from simple cyma curves to elaborate egg-and-dart enrichments.",
-        style: "Interior & Exterior",
-        image: "/images/collections/architectural/crown-molding.jpg"
-      },
-      {
-        name: "Door & Window Trims",
-        description: "The frame announces what follows. From simple architraves to pedimented entries, establishing architectural language.",
-        style: "Entry & Fenestration",
-        image: "/images/collections/architectural/door-trims.jpg"
-      }
-    ]
-  },
-  outdoor: {
-    title: "Outdoor & Garden",
-    description: "Weathered grace for courtyards and water features. Elements engineered for exposure, finished to age beautifully through seasons of sun and fog.",
-    items: [
-      {
-        name: "Outdoor Fireplaces",
-        description: "The hearth moves to the garden. Surrounds that bring gathering power to terraces, patios, and pool houses.",
-        style: "Terrace & Patio",
-        image: "/images/collections/outdoor/outdoor-fireplaces.jpg"
-      },
-      {
-        name: "Fire Pits",
-        description: "Fire at the center. Cast stone surrounds that anchor outdoor rooms and extend the evening.",
-        style: "Gathering Spaces",
-        image: "/images/collections/outdoor/fire-pits.jpg"
-      },
-      {
-        name: "Fountains",
-        description: "Water speaks in stone. From simple wall spouts to elaborate tiered centerpieces, bringing movement and sound to courtyards.",
-        style: "Water Features",
-        image: "/images/collections/outdoor/fountains.jpg"
-      },
-      {
-        name: "Benches",
-        description: "Stone invites pause. Garden benches with visual weight and permanence, placed where the walk naturally stops.",
-        style: "Garden Seating",
-        image: "/images/collections/outdoor/benches.jpg"
-      },
-      {
-        name: "Pavers",
-        description: "The ground underfoot deserves intention. Aged limestone character for paths, patios, and entries.",
-        style: "Hardscape",
-        image: "/images/collections/outdoor/pavers.jpg"
-      }
-    ]
-  },
-  functional: {
-    title: "Functional Elements",
-    description: "Every detail considered. Treads, sills, and caps that perform their duty while speaking the building's architectural language.",
-    items: [
-      {
-        name: "Kitchen Hoods",
-        description: "The range deserves a crown. French country and Tuscan farmhouse character for the heart of the home.",
-        style: "Culinary Spaces",
-        image: "/images/collections/functional/kitchen-hoods.jpg"
-      },
-      {
-        name: "Stair Treads",
-        description: "Each step measured. Solidity of stone for the vertical journey, nosing profiles calculated for comfort.",
-        style: "Stairs & Landings",
-        image: "/images/collections/functional/treads.jpg"
-      },
-      {
-        name: "Window Sills",
-        description: "The sill receives the weather. Sloped for drainage, finished for permanence.",
-        style: "Fenestration",
-        image: "/images/collections/functional/sills.jpg"
-      },
-      {
-        name: "Wall Caps",
-        description: "The wall deserves completion. Protection and visual termination where masonry meets sky.",
-        style: "Wall Termination",
-        image: "/images/collections/functional/wall-caps.jpg"
-      }
-    ]
-  }
-};
-
-const stoneColors = [
-  { name: "Cream", desc: "Warm limestone tone, reminiscent of French châteaux" },
-  { name: "Buff", desc: "Sandy warmth, evokes California mission heritage" },
-  { name: "Gray", desc: "Cool neutrality, pairs with slate and lead" },
-  { name: "Charcoal", desc: "Deep anchor tone for dramatic contrast" },
-  { name: "Terra", desc: "Earth-red undertones, Spanish Colonial warmth" },
-  { name: "White", desc: "Clean brightness, classical purity" },
-];
-
-const textureFinishes = [
-  { name: "Classic", desc: "Smooth, refined surface with minimal texture. Formal applications." },
-  { name: "Old World", desc: "Medium texture suggesting age and weather. Balanced character." },
-  { name: "Rustic", desc: "Heavy texture with tooling marks. Immediate aged presence." },
-];
+const CHIP =
+  "rounded-full border border-clay/40 px-4 py-1.5 text-small text-basalt no-underline hover:border-basalt hover:bg-basalt hover:text-ivory-50";
 
 export default function Collections() {
+  const [openSlug, setOpenSlug] = useState<string | null>(null);
+
+  // Keep the open modal in sync with the URL hash. Read only after hydration;
+  // category hashes (#mantels, #finishes…) just scroll and never open a modal.
+  useEffect(() => {
+    const sync = () => {
+      const hash = window.location.hash.slice(1);
+      setOpenSlug(productSlugs.has(hash) ? hash : null);
+    };
+    // Deferred one task: on Back into /collections#<slug> the browser finishes restoring the
+    // fragment first, so it no longer blurs the dialog's initial focus.
+    const initialSync = window.setTimeout(sync, 0);
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.clearTimeout(initialSync);
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
+  }, []);
+
+  // Plain state object: Next copies its own router state into the entry.
+  const openItem = (slug: string) => {
+    window.history.pushState({ modal: slug }, "", `#${slug}`);
+    setOpenSlug(slug);
+  };
+
+  // Step back only over an entry this page pushed; a deep-linked visitor would otherwise leave the site.
+  const closeItem = () => {
+    setOpenSlug(null);
+    if (window.history.state?.modal) window.history.back();
+    else window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  };
+
+  const renderCard = (item: Product, collectionTitle: string, Heading: "h3" | "h4") => {
+    const slug = slugify(item.name);
+    // The "View Details" trigger's ::after stretches over the card, so a tap anywhere opens the
+    // piece; the product-page link sits above it (relative z-10) so it stays its own target.
+    return (
+      <article
+        key={item.name}
+        id={slug}
+        className="group relative flex flex-col scroll-mt-28 md:scroll-mt-40 cursor-pointer rounded has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-sienna-700 target:outline target:outline-2 target:outline-offset-4 target:outline-sienna/50"
+      >
+        <div className="relative aspect-[4/3] overflow-hidden rounded bg-ivory-200">
+          <Image
+            src={item.image}
+            alt={`${item.name} – ${collectionTitle}, cast stone`}
+            fill
+            className="img-drift object-cover"
+            style={item.imagePosition ? { objectPosition: item.imagePosition } : undefined}
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, 400px"
+          />
+        </div>
+
+        <div className="flex flex-1 flex-col pt-4">
+          {Heading === "h3" && <p className="eyebrow mb-1.5">{item.style}</p>}
+          <Heading className="font-display text-xl leading-tight text-basalt sm:text-[22px]">{item.name}</Heading>
+          {/* The dialog and the product page carry the full text; phones keep the catalogue compact */}
+          <p className="mt-2 hidden text-small text-clay sm:line-clamp-3">{item.description}</p>
+          <div className="mt-auto flex flex-col items-start gap-x-5 pt-2 text-small font-medium sm:flex-row sm:items-center">
+            <ProductModal
+              item={item}
+              category={collectionTitle}
+              open={openSlug === slug}
+              onOpenChange={(open) => (open ? openItem(slug) : closeItem())}
+            >
+              <button className="text-link inline-flex min-h-[44px] items-center decoration-sienna underline-offset-4 after:absolute after:inset-0 group-hover:underline">
+                View Details<span className="sr-only"> – {item.name}</span>&nbsp;<span aria-hidden="true">→</span>
+              </button>
+            </ProductModal>
+            <Link
+              href={`/collections/${slug}`}
+              className="relative z-10 inline-flex min-h-[44px] items-center text-clay no-underline hover:text-basalt hover:underline underline-offset-4"
+            >
+              Product page<span className="sr-only"> for {item.name}</span>
+            </Link>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
   return (
     <div className="bg-ivory">
-      {/* Hero */}
-      <section className="relative py-24 bg-gradient-to-b from-[#f5efe4] to-ivory">
-        <div className="mx-auto max-w-6xl px-6 text-center">
-          <h1 className="font-display text-5xl md:text-6xl text-clay mb-6">Collections</h1>
-          <p className="text-xl text-clay/80 max-w-2xl mx-auto leading-relaxed">
-            Architectural cast stone, hand-finished with California precision. Each element designed for proportion, patina, and permanence.
+      <section className="pb-10 pt-12 md:pb-14 md:pt-20">
+        <div className="wrap">
+          <SectionTitle>Collections</SectionTitle>
+          <p className="max-w-prose text-lead text-clay">
+            Fireplace mantels, architectural elements, outdoor and garden pieces and functional elements. Each is cast
+            in Atascadero in seven standard colors and three textures, in standard or custom dimensions.
           </p>
         </div>
       </section>
 
+      {/* Category jump links (sticky from md up; on phones the bottom-nav tab returns here).
+          Link, not <a>: Next pushes the hash entry with its own router state, so Back to it restores this page. */}
+      <nav
+        aria-label="Collection categories"
+        className="border-y border-ecru bg-ivory/95 md:sticky md:top-20 md:z-40 md:backdrop-blur [@media(max-height:500px)]:static"
+      >
+        <div className="wrap flex gap-2 overflow-x-auto whitespace-nowrap py-3 lg:justify-center">
+          {Object.entries(collections).map(([key, c]) => (
+            <Link key={key} href={`#${key}`} className={CHIP}>
+              {c.title}
+            </Link>
+          ))}
+          <Link href="#finishes" className={CHIP}>
+            Colors &amp; Textures
+          </Link>
+        </div>
+      </nav>
+
       {/* Collections */}
       {Object.entries(collections).map(([key, collection], collectionIndex) => (
-        <section key={key} className={`py-20 ${collectionIndex % 2 === 0 ? 'bg-ivory' : 'bg-[#f5efe4]'}`}>
-          <div className="mx-auto max-w-7xl px-6">
-            <div className="mb-16">
-              <h2 className="font-display text-4xl md:text-5xl text-clay mb-4">{collection.title}</h2>
-              <p className="text-lg text-clay/80 max-w-3xl leading-relaxed">{collection.description}</p>
+        <section key={key} id={key} className={`py-16 md:py-24 ${collectionIndex % 2 === 0 ? "bg-ivory" : "bg-ecru/50"}`}>
+          <div className="wrap">
+            <div className="mb-12 max-w-3xl">
+              <h2>{collection.title}</h2>
+              <p className="mt-4 text-body text-clay">{collection.description}</p>
             </div>
 
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {collection.items.map((item, i) => (
-                <div
-                  key={item.name}
-                  className="group relative overflow-hidden rounded-lg bg-white border border-[#e8dfcf] hover:shadow-xl transition-all duration-500"
-                >
-                  {/* Product Image */}
-                  <div className="aspect-[4/3] relative overflow-hidden bg-gradient-to-br from-clay/5 to-sienna/5">
-                    <Image
-                      src={item.image}
-                      alt={item.name}
-                      fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-700"
-                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
-                    />
-                  </div>
-
-                  <div className="p-6">
-                    <div className="flex items-start justify-between mb-2">
-                      <h3 className="font-display text-xl text-clay">{item.name}</h3>
-                      <span className="text-xs text-sienna/70 bg-sienna/10 px-2 py-1 rounded">
-                        {item.style}
-                      </span>
+            {/* Mantels follow the original site's grouping under style sub-headings, so their card names step down to h4 */}
+            {key === "mantels" ? (
+              <div className="space-y-16">
+                {groupByStyle(collection.items).map((group) => (
+                  <div key={group.style}>
+                    <h3 className="mb-6 border-b border-nickel/40 pb-3">{group.style}</h3>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 lg:gap-x-8 lg:gap-y-14">
+                      {group.items.map((item) => renderCard(item, collection.title, "h4"))}
                     </div>
-                    <p className="text-sm text-clay/70 leading-relaxed">{item.description}</p>
-                    <ProductModal item={item} category={collection.title}>
-                      <button className="mt-4 text-sienna text-sm hover:text-sienna/70 transition-colors">
-                        View Details →
-                      </button>
-                    </ProductModal>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 lg:gap-x-8 lg:gap-y-14">
+                {collection.items.map((item) => renderCard(item, collection.title, "h3"))}
+              </div>
+            )}
           </div>
         </section>
       ))}
 
-      {/* Stone Colors & Finishes */}
-      <section className="py-20 bg-[#f5efe4]">
-        <div className="mx-auto max-w-6xl px-6">
-          <h2 className="font-display text-4xl md:text-5xl text-clay mb-4 text-center">Stone Colors & Finishes</h2>
-          <p className="text-lg text-clay/80 max-w-2xl mx-auto text-center mb-16 leading-relaxed">
-            Seven colors and three textures, each developed for mineral permanence and graceful aging.
-          </p>
+      {/* Stone Colors & Textures */}
+      <section id="finishes" className="bg-ivory py-16 md:py-24">
+        <div className="wrap">
+          <div className="max-w-3xl">
+            <h2>Colors &amp; Textures</h2>
+            <p className="mt-4 text-body text-clay">
+              Seven standard colors and three texture finishes. Custom colors and finishes on request.
+            </p>
+          </div>
 
-          <div className="grid md:grid-cols-2 gap-12">
-            {/* Colors */}
+          <div className="mt-12 grid gap-12 md:grid-cols-2">
             <div>
-              <h3 className="font-display text-2xl text-clay mb-6">Colors</h3>
-              <div className="grid grid-cols-2 gap-4">
+              <h3 className="mb-6">Colors</h3>
+              <ul className="grid grid-cols-3 gap-4">
                 {stoneColors.map((color) => (
-                  <div key={color.name} className="bg-white rounded-lg p-4 border border-[#e8dfcf]">
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-clay/20 to-sienna/20 mb-3" />
-                    <div className="font-medium text-clay">{color.name}</div>
-                    <div className="text-xs text-clay/60 mt-1">{color.desc}</div>
-                  </div>
+                  <li key={color.name}>
+                    <div className="relative aspect-square overflow-hidden rounded border border-ecru bg-ivory-50">
+                      <Image src={color.image} alt={`${color.name} color sample`} fill sizes="(max-width: 768px) 30vw, 170px" className="object-cover" />
+                    </div>
+                    <div className="mt-2 text-small font-medium text-basalt">{color.name}</div>
+                  </li>
                 ))}
-              </div>
+              </ul>
+              <p className="mt-6 text-small text-clay">Three of the seven standard colors are shown. Screen color is approximate.</p>
             </div>
 
-            {/* Textures */}
             <div>
-              <h3 className="font-display text-2xl text-clay mb-6">Textures</h3>
-              <div className="space-y-4">
+              <h3 className="mb-6">Textures</h3>
+              <ul className="divide-y divide-ecru border-y border-ecru">
                 {textureFinishes.map((texture) => (
-                  <div key={texture.name} className="bg-white rounded-lg p-6 border border-[#e8dfcf]">
-                    <div className="font-medium text-clay text-lg">{texture.name}</div>
-                    <div className="text-sm text-clay/70 mt-2">{texture.desc}</div>
-                  </div>
+                  <li key={texture.name} className="flex items-center gap-5 py-4">
+                    <div className="relative h-20 w-32 shrink-0 overflow-hidden rounded">
+                      <Image src={texture.image} alt={`${texture.name} texture sample`} fill sizes="128px" className="object-cover" />
+                    </div>
+                    <div>
+                      <div className="font-display text-xl text-basalt">{texture.name}</div>
+                      <div className="mt-1 text-small text-clay">{texture.desc}</div>
+                    </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
+              <p className="mt-6 text-small text-clay">Texture samples are shown in a single color.</p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* CTA */}
-      <section className="py-20 bg-ivory">
-        <div className="mx-auto max-w-4xl px-6 text-center">
-          <h2 className="font-display text-4xl text-clay mb-6">Begin a Commission</h2>
-          <p className="text-lg text-clay/80 mb-8 max-w-2xl mx-auto leading-relaxed">
-            Each piece begins as dialogue. We listen to your vision, your space, your story—then translate it into stone that endures for generations.
-          </p>
-          <a
-            href="/contact"
-            className="inline-block px-8 py-4 bg-sienna text-ivory rounded-lg hover:bg-sienna/90 transition-all duration-500 font-medium no-underline"
-          >
-            Start a Conversation
-          </a>
-        </div>
-      </section>
+      <ClosingCta
+        heading="Begin a Commission"
+        body="Each piece begins as dialogue. Tell us about your space and what you have in mind, and our design team will work through the project with you, from our standard designs or something entirely new."
+      />
     </div>
   );
 }

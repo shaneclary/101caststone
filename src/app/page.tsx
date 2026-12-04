@@ -1,223 +1,253 @@
+import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
+import heroImg from "../../public/images/hero/winecountry.jpg";
+import ClosingCta from "@/components/ClosingCta";
+import { customers, showroom } from "@/data/company";
+import { collections, type CollectionKey } from "@/data/products";
+
+export const metadata: Metadata = {
+  title: { absolute: "101 Cast Stone | Cast Stone Mantels & Architectural Elements, Atascadero" },
+  alternates: { canonical: "/" },
+};
+
+const DIRECTIONS_URL =
+  "https://www.google.com/maps/search/?api=1&query=1720+El+Camino+Real%2C+Atascadero%2C+CA+93422";
+
+// One card per collection; each photo is the card photo of a piece in that collection.
+const COLLECTION_CARDS: { key: CollectionKey; image: string }[] = [
+  { key: "mantels", image: "/images/products/tangled/card.jpg" },
+  { key: "architectural", image: "/images/products/columns/card.jpg" },
+  { key: "outdoor", image: "/images/products/fountains/card.jpg" },
+  { key: "functional", image: "/images/products/kitchen-hoods/card.jpg" },
+];
+
+// The four steps of the Lintel Method, in the words of the owner's Design & Manufacturing Process page.
+const LINTEL_STEPS = [
+  { name: "Dialogue", text: "Our design team works through the project with you, from our existing designs or something entirely new." },
+  { name: "Mould", text: "New or modified moulds are made in our own mould shop." },
+  { name: "Cast", text: "Mixed in the color you specify and packed by hand into the mould, then backed with fiberglass." },
+  { name: "Finish", text: "Cured, checked by Quality Control, then delivered and installed by our crew." },
+];
+
+// Installations from the curated portfolio (src/data/portfolio.ts); captions name only what is visible.
+const INSTALLATIONS = [
+  { src: "/images/works/16.jpg", caption: "Fireplace mantel", alt: "Cream fireplace mantel with acanthus-leaf corbels against a charcoal wall, styled with a carved square panel, candlesticks and a striped vase.", span: "md:col-span-2 md:row-span-2", sizes: "(max-width: 768px) 50vw, 640px" },
+  { src: "/images/works/05.jpg", caption: "Kitchen hood", alt: "Cream range hood with a carved leaf band along its lower edge, between dark wood cabinets, above a tiled backsplash with an arched mosaic niche.", span: "", sizes: "(max-width: 768px) 50vw, 320px" },
+  { src: "/images/works/01.jpg", caption: "Entry surround and columns", alt: "Arched double wood doors in a pale surround with a round column on each side and a moulded cornice above, flanked by two black wall lanterns.", span: "md:row-span-2", sizes: "(max-width: 768px) 50vw, 320px" },
+  { src: "/images/works/08.jpg", caption: "Window surrounds and twisted columns", alt: "Three arched windows in a pale moulded surround, divided by two twisted rope columns resting on a projecting sill, on a smooth plaster wall.", span: "", sizes: "(max-width: 768px) 50vw, 320px" },
+  { src: "/images/works/22.jpg", caption: "Pergola columns", alt: "Pergola on four round columns with square pedestals, casting striped shade over a pale paved patio with curved bench walls, with large trees behind.", span: "md:col-span-2", sizes: "(max-width: 768px) 50vw, 640px" },
+  { src: "/images/works/11.jpg", caption: "Outdoor fireplace", alt: "Outdoor fireplace with a wood fire burning in a moulded firebox surround, a mantel shelf and a log-storage niche, under a slatted pergola.", span: "md:col-span-2", sizes: "(max-width: 768px) 50vw, 640px" },
+];
 
 export default function Home() {
   return (
     <>
-      {/* HERO — Full-bleed image sets the brand impression */}
-      <section className="relative h-screen p-4 md:p-6 lg:p-8 bg-ivory">
-        <div className="relative h-full w-full overflow-hidden rounded-lg will-change-transform animate-pan-bg">
+      {/* HERO: the photo sets the impression; the statement sits on its lower-left from md up and below it on phones.
+          From md up the two share one grid cell, so the photo is never shorter than the statement plus its margins:
+          on a short screen (a phone held sideways, a small laptop window) the hero grows past the fold instead of
+          losing its photo or pushing the headline under the header. */}
+      <section className="bg-ivory p-4 md:grid md:min-h-[calc(100svh-5rem)] md:p-6 lg:p-8">
+        <div className="relative h-[50svh] w-full overflow-hidden rounded bg-ecru md:col-start-1 md:row-start-1 md:h-auto">
           <Image
-            src="/images/hero/winecountry.jpg"
-            alt="Wine country estate with architectural cast stone elements"
+            src={heroImg}
+            alt="A couple with a glass of red wine beside a lit fireplace with a pale stone mantel set in a fieldstone chimney wall, a dining room behind them"
             fill
-            className="object-cover object-[center_85%] transition-transform duration-[40000ms] ease-linear"
+            placeholder="blur"
+            className="animate-pan-bg object-cover object-[center_85%] portrait:object-[78%_85%] md:object-[68%_80%]"
             priority
-            quality={90}
           />
         </div>
-      </section>
-
-      {/* BRAND STATEMENT */}
-      <section className="bg-ivory py-16 md:py-20">
-        <div className="text-center px-6 animate-fade-in-up max-w-4xl mx-auto">
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-display mb-6 text-clay/90 tracking-tight">
-            Where Craft Becomes Legacy
-          </h1>
-          <p className="max-w-2xl mx-auto text-base md:text-lg text-clay/80 leading-relaxed">
-            Architectural cast stone, hand-finished with 21st-century precision. Designed for estates,
-            cathedrals, and visionaries who prefer silence to spectacle.
+        <div className="px-2 pb-6 pt-10 text-center md:relative md:col-start-1 md:row-start-1 md:mx-8 md:mb-8 md:mt-6 md:max-w-[34rem] md:self-end md:justify-self-start md:rounded md:bg-ivory/[0.92] md:p-10 md:text-left md:backdrop-blur-sm lg:mx-12 lg:mb-12">
+          <p className="eyebrow mb-4">101 Cast Stone · Atascadero, California</p>
+          <h1 className="text-balance">Cast stone, made by hand on the Central Coast.</h1>
+          <p className="mx-auto mt-4 max-w-md text-body text-clay md:mx-0">
+            Fireplace mantels, columns, balustrades and architectural trim, cast in seven standard colors and three
+            textures in our Atascadero workshop.
           </p>
-          <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
-            <a href="/commissions" className="px-6 py-3 bg-sienna text-ivory rounded-lg shadow-md hover:shadow-lg hover:scale-[1.01] transition-all duration-500 no-underline">
-              Explore Commissions
-            </a>
-            <a href="/process" className="px-6 py-3 border border-sienna text-sienna rounded-lg hover:bg-sienna/10 hover:scale-[1.01] transition-all duration-500 no-underline">
-              Our Process
-            </a>
+          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row md:justify-start">
+            <Link href="/collections#mantels" className="btn btn-primary">
+              View the Mantels
+            </Link>
+            <Link href="/contact" className="btn btn-secondary">
+              Begin a Conversation
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* SIGNATURE PRODUCTS CAROUSEL */}
-      <section id="signature-collections" className="py-16 bg-[#f5efe4]">
-        <div className="mx-auto max-w-7xl px-6">
-          <h2 className="text-center font-display text-4xl md:text-5xl mb-10 text-clay">Signature Collections</h2>
-          <div className="grid md:grid-cols-3 gap-8">
-            {[
-              { name: "Monumental Mantels", desc: "Hand-carved limestone fireplaces with classical proportions", img: "/images/collections/mantels/cambridge.jpg", href: "/collections#mantels" },
-              { name: "Architectural Columns", desc: "Load-bearing elegance in Doric, Ionic, and Corinthian orders", img: "/images/collections/architectural/columns.jpg", href: "/collections#architectural" },
-              { name: "Garden Ornaments", desc: "Weathered finishes for courtyards and water features", img: "/images/collections/outdoor/fountains.jpg", href: "/collections#outdoor" }
-            ].map((product, i) => (
-              <a key={i} href={product.href} className="group relative overflow-hidden rounded-lg bg-ivory border border-[#e8dfcf] hover:shadow-2xl transition-all duration-700 no-underline">
-                <div className="aspect-[3/4] relative overflow-hidden bg-gradient-to-br from-clay/10 to-sienna/5">
-                  <Image
-                    src={product.img}
-                    alt={product.name}
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform duration-700"
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                  />
-                </div>
-                <div className="p-8">
-                  <h3 className="font-display text-2xl mb-3 text-clay">{product.name}</h3>
-                  <p className="text-clay/70 leading-relaxed">{product.desc}</p>
-                  <span className="mt-6 inline-block text-sienna hover:text-sienna/70 transition-colors font-medium">
-                    Explore Collection →
-                  </span>
-                </div>
-              </a>
-            ))}
+      {/* COLLECTIONS */}
+      <section id="collections" className="py-20 md:py-28" aria-labelledby="collections-heading">
+        <div className="wrap">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div className="max-w-2xl">
+              <p className="eyebrow mb-3">The Collections</p>
+              <h2 id="collections-heading" className="text-balance">Twenty-six pieces, four collections.</h2>
+            </div>
+            <Link href="/collections" className="text-link text-small font-medium">
+              All collections <span aria-hidden="true">→</span>
+            </Link>
           </div>
+          <ul className="mt-12 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+            {COLLECTION_CARDS.map(({ key, image }) => {
+              const collection = collections[key];
+              return (
+                <li key={key}>
+                  <Link href={`/collections#${key}`} className="group block no-underline">
+                    <div className="relative aspect-[4/3] overflow-hidden rounded bg-ivory-200">
+                      {/* Decorative: the link is named by its heading */}
+                      <Image src={image} alt="" fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 300px" className="img-drift object-cover" />
+                    </div>
+                    <p className="eyebrow mt-5">{collection.items.length} pieces</p>
+                    <h3 className="mt-1 text-basalt group-hover:text-sienna-700">{collection.title}</h3>
+                    <p className="mt-2 line-clamp-3 text-small text-clay">{collection.description}</p>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </section>
 
-      {/* CRAFTSMANSHIP SHOWCASE */}
-      <section id="workshop" className="relative h-[70vh] bg-gradient-to-b from-ivory to-[#f5efe4] flex items-center justify-center overflow-hidden">
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-sienna rounded-full blur-3xl animate-pulse" />
-          <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-clay rounded-full blur-3xl animate-pulse delay-700" />
-        </div>
-        <div className="relative z-10 text-center px-6 max-w-4xl">
-          <h2 className="font-display text-5xl md:text-6xl mb-8 text-clay">The Workshop</h2>
-          <p className="text-xl text-clay/80 leading-relaxed mb-12">
-            Where ancient techniques meet 21st-century precision. Every piece begins with dialogue, refined through moulding, cast with mineral permanence, and finished by hand.
-          </p>
-          <button className="px-8 py-4 bg-sienna text-ivory rounded-lg hover:bg-sienna/90 transition-all duration-500 text-lg font-medium">
-            Step Inside Our Atelier
-          </button>
-        </div>
-      </section>
-
-      {/* THREE PILLARS */}
-      <section className="mx-auto max-w-6xl px-6 py-14 grid gap-6 md:grid-cols-3">
-        {[
-          { t: "Mantels & Fireplaces", d: "Proportioned to room, light, and life.", delay: "animate-delay-100" },
-          { t: "Columns & Lintels", d: "Classical geometry, contemporary tolerances.", delay: "animate-delay-200" },
-          { t: "Garden & Water", d: "Weathered grace for courtyards and fountains.", delay: "animate-delay-300" },
-        ].map((x) => (
-          <div
-            key={x.t}
-            className={`rounded-lg2 border border-[#e8dfcf90] bg-[#f7f3ed] p-10 shadow-[0_10px_30px_rgba(60,58,54,0.06)] opacity-0 animate-fade-in-up ${x.delay}`}
-          >
-            <div className="font-display text-2xl">{x.t}</div>
-            <p className="mt-3 text-[16px] text-clay">{x.d}</p>
-          </div>
-        ))}
-      </section>
-
-      {/* PROCESS STRIP */}
-      <section className="mx-auto max-w-6xl px-6 py-14">
-        <div className="rounded-lg2 bg-[#f5efe4] border border-[#e3d9c8] p-10 md:p-12 shadow-lintel opacity-0 animate-fade-in-up">
-          <h2 className="font-display text-4xl tracking-[-0.01em]">The Lintel Method</h2>
-          <ol className="mt-8 grid gap-8 md:grid-cols-4 text-[16px] text-clay">
-            <li><span className="font-medium text-sienna">Dialogue</span> — we listen and draw.</li>
-            <li><span className="font-medium text-sienna">Mould</span> — engineered for accuracy.</li>
-            <li><span className="font-medium text-sienna">Cast</span> — mineral body, living surface.</li>
-            <li><span className="font-medium text-sienna">Finish</span> — hand-tooled to whisper.</li>
-          </ol>
-        </div>
-      </section>
-
-      {/* FEATURED PROJECTS MASONRY */}
-      <section className="py-16 bg-ivory">
-        <div className="mx-auto max-w-7xl px-6">
-          <h2 className="text-center font-display text-4xl md:text-5xl mb-4 text-clay">Featured Installations</h2>
-          <p className="text-center text-clay/70 mb-10 max-w-2xl mx-auto">From private estates to public monuments</p>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 auto-rows-[200px]">
-            {[
-              { title: "Napa Valley Estate", category: "Residential", span: "md:col-span-2 md:row-span-2", img: "/images/gallery/project-1.jpg" },
-              { title: "Cathedral Restoration", category: "Ecclesiastical", span: "", img: "/images/gallery/project-2.jpg" },
-              { title: "Boutique Hotel Lobby", category: "Commercial", span: "", img: "/images/gallery/project-3.jpg" },
-              { title: "Private Garden", category: "Landscape", span: "md:col-span-2", img: "/images/gallery/project-4.jpg" },
-              { title: "Museum Entrance", category: "Institutional", span: "", img: "/images/gallery/project-5.jpg" },
-              { title: "Historic Manor", category: "Restoration", span: "md:row-span-2", img: "/images/gallery/project-6.jpg" }
-            ].map((project, i) => (
-              <div
-                key={i}
-                className={`group relative overflow-hidden rounded-lg hover:shadow-xl transition-all duration-700 cursor-pointer ${project.span}`}
-              >
-                <Image
-                  src={project.img}
-                  alt={project.title}
-                  fill
-                  className="object-cover group-hover:scale-105 transition-transform duration-700"
-                  sizes="(max-width: 768px) 50vw, 25vw"
-                />
-                <div className="absolute inset-0 flex flex-col justify-end p-6 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500">
-                  <span className="text-xs text-ivory/70 mb-1">{project.category}</span>
-                  <h3 className="font-display text-xl text-ivory">{project.title}</h3>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* TESTIMONIALS */}
-      <section className="py-16 bg-[#f5efe4]">
-        <div className="mx-auto max-w-4xl px-6">
-          <div className="text-center space-y-12">
-            {[
-              { quote: "101 Cast Stone transformed our estate. Each mantel tells a story of craftsmanship that will outlast generations.", author: "Helena M.", project: "Sonoma Valley Estate" },
-              { quote: "The precision is remarkable. Classical forms rendered with tolerances tighter than modern steel.", author: "David K.", project: "Pacific Heights Residence" }
-            ].map((testimonial, i) => (
-              <div key={i} className="opacity-0 animate-fade-in-up" style={{ animationDelay: `${i * 200}ms` }}>
-                <blockquote className="font-display italic text-2xl md:text-3xl text-clay/90 leading-relaxed mb-6">
-                  &ldquo;{testimonial.quote}&rdquo;
-                </blockquote>
-                <div className="text-sienna font-medium">{testimonial.author}</div>
-                <div className="text-clay/60 text-sm">{testimonial.project}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA SECTION */}
-      <section className="relative h-[60vh] grid md:grid-cols-2 overflow-hidden">
-        {/* Visual Side */}
-        <div className="relative bg-gradient-to-br from-clay via-sienna to-clay overflow-hidden">
-          <div className="absolute inset-0 opacity-10">
-            <div className="absolute top-0 left-0 w-96 h-96 bg-ivory rounded-full blur-3xl" />
-            <div className="absolute bottom-0 right-0 w-96 h-96 bg-ivory rounded-full blur-3xl" />
-          </div>
-          <div className="relative h-full flex items-center justify-center px-12">
-            <div className="relative w-full max-w-md h-64 opacity-80">
+      {/* THE WORKSHOP: a real photo of the manufacturing floor and the four steps */}
+      <section id="workshop" className="bg-ecru/50 py-20 md:py-28" aria-labelledby="workshop-heading">
+        <div className="wrap grid gap-10 md:grid-cols-12 lg:gap-16">
+          <div className="md:col-span-7">
+            <div className="relative aspect-[3/2] overflow-hidden rounded bg-ivory-200">
               <Image
-                src="/images/logos/101timelesslogo.png"
-                alt="101 Cast Stone"
+                src="/images/process/workshop-floor.jpg"
+                alt="Rows of moulds on the floor being filled by hand, with shelves of moulds behind"
                 fill
-                className="object-contain"
+                sizes="(max-width: 768px) 100vw, 700px"
+                className="object-cover"
               />
             </div>
+            <div className="mt-4 grid grid-cols-2 gap-4">
+              <div className="relative aspect-[4/3] overflow-hidden rounded bg-ivory-200">
+                <Image src="/images/process/mould-shop.jpg" alt="Mould material being cut on a band saw in the mould shop" fill sizes="(max-width: 768px) 50vw, 340px" className="object-cover" />
+              </div>
+              <div className="relative aspect-[4/3] overflow-hidden rounded bg-ivory-200">
+                <Image src="/images/process/mould-detail.jpg" alt="Close view of a molded profile beside its mould" fill sizes="(max-width: 768px) 50vw, 340px" className="object-cover" />
+              </div>
+            </div>
           </div>
-        </div>
-
-        {/* Content Side */}
-        <div className="flex flex-col justify-center items-center space-y-8 px-12 bg-ivory">
-          <h2 className="font-display text-4xl md:text-5xl text-clay text-center leading-tight">
-            Begin Your Design Journey
-          </h2>
-          <p className="text-clay/70 text-center max-w-md leading-relaxed">
-            From initial consultation to final installation, we guide you through every step of creating architectural elements that endure.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4">
-            <a
-              href="/contact"
-              className="px-8 py-4 bg-sienna text-ivory rounded-lg hover:bg-sienna/90 transition-all duration-500 text-center font-medium no-underline"
-            >
-              Schedule Consultation
-            </a>
-            <a
-              href="/process"
-              className="px-8 py-4 border-2 border-clay text-clay rounded-lg hover:bg-clay/5 transition-all duration-500 text-center font-medium no-underline"
-            >
-              View Our Process
-            </a>
+          <div className="md:col-span-5">
+            <p className="eyebrow mb-3">The Workshop</p>
+            <h2 id="workshop-heading" className="text-balance">Packed by hand into the mould.</h2>
+            <p className="mt-5 text-body text-clay">
+              A material first used around 1138 in Carcassonne, France, made the modern way: Portland cement, crushed
+              quartz and color pigment, packed by hand into moulds from our own mould shop, backed with fiberglass and
+              checked by Quality Control before delivery.
+            </p>
+            <h3 className="mt-10 font-sans text-eyebrow uppercase tracking-[0.16em] text-sienna-700">The Lintel Method</h3>
+            <ol className="mt-3 divide-y divide-nickel/40 border-y border-nickel/40">
+              {LINTEL_STEPS.map((step, i) => (
+                <li key={step.name} className="flex gap-5 py-4">
+                  <span className="w-6 shrink-0 pt-1 font-display text-lg text-sienna">{i + 1}</span>
+                  <div>
+                    <span className="font-display text-xl text-basalt">{step.name}</span>
+                    <p className="mt-1 text-small text-clay">{step.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <Link href="/process" className="btn btn-secondary mt-8">
+              See the Process
+            </Link>
           </div>
         </div>
       </section>
+
+      {/* INSTALLATIONS from the portfolio; captions always visible */}
+      <section className="py-20 md:py-28" aria-labelledby="installations-heading">
+        <div className="wrap">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div className="max-w-2xl">
+              <p className="eyebrow mb-3">Works</p>
+              <h2 id="installations-heading" className="text-balance">Selected installations.</h2>
+            </div>
+            <Link href="/works" className="text-link text-small font-medium">
+              All works <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+          <div className="mt-12 grid auto-rows-[180px] grid-cols-2 gap-3 md:auto-rows-[220px] md:grid-cols-4 md:grid-flow-dense md:gap-4">
+            {INSTALLATIONS.map((tile) => (
+              <Link key={tile.src} href="/works" className={`group relative overflow-hidden rounded bg-ivory-200 no-underline ${tile.span}`}>
+                <Image src={tile.src} alt={tile.alt} fill sizes={tile.sizes} className="img-drift object-cover" />
+                <span className="absolute bottom-3 left-3 rounded bg-ivory-50/90 px-2.5 py-1 text-caption text-basalt backdrop-blur-sm">
+                  {tile.caption}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CUSTOMERS: the names on the owner's About page */}
+      <section className="border-y border-ecru bg-ivory-50 py-16 md:py-20" aria-labelledby="customers-heading">
+        <div className="wrap grid gap-8 md:grid-cols-12">
+          <div className="md:col-span-4">
+            <p className="eyebrow mb-3">Customers</p>
+            <h2 id="customers-heading" className="text-heading md:text-heading">Past and current customers</h2>
+            <p className="mt-3 text-small text-clay">
+              A wide array of projects for developers, building contractors and residential customers.
+            </p>
+            <Link href="/about" className="text-link mt-4 inline-block text-small font-medium">
+              About 101 Cast Stone <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+          <ul className="grid grid-cols-2 gap-x-8 gap-y-2 text-small text-basalt sm:grid-cols-3 md:col-span-8">
+            {customers.map((customer) => (
+              <li key={customer}>{customer}</li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* SHOWROOM */}
+      <section id="showroom" className="py-20 md:py-28" aria-labelledby="showroom-heading">
+        <div className="wrap grid gap-10 md:grid-cols-12">
+          <div className="md:col-span-5">
+            <p className="eyebrow mb-3">Visit</p>
+            <h2 id="showroom-heading" className="text-balance">The {showroom.name.replace(" Showroom", "")} showroom.</h2>
+            <p className="mt-5 text-body text-clay">
+              See the pieces, the colors and the textures in person, and talk through your project with our design team.
+            </p>
+          </div>
+          <dl className="grid gap-8 sm:grid-cols-3 md:col-span-7 md:pt-2">
+            <div>
+              <dt className="eyebrow mb-2">Address</dt>
+              <dd className="text-body text-basalt">
+                <a href={DIRECTIONS_URL} target="_blank" rel="noopener noreferrer" className="no-underline hover:underline underline-offset-4">
+                  {showroom.street}
+                  <br />
+                  {showroom.locality}
+                  <span className="sr-only"> (opens Google Maps in a new tab)</span>
+                </a>
+                <span className="mt-2 block text-small text-sienna-700">Get directions <span aria-hidden="true">→</span></span>
+              </dd>
+            </div>
+            <div>
+              <dt className="eyebrow mb-2">Factory Showroom Hours</dt>
+              <dd className="text-body text-basalt">{showroom.hours}</dd>
+            </div>
+            <div>
+              <dt className="eyebrow mb-2">Appointments</dt>
+              <dd className="text-body text-basalt">
+                {showroom.weekend}
+                <Link href="/contact?product=Showroom%20visit#inquiry" className="text-link mt-2 block text-small font-medium">
+                  Request a weekend appointment <span aria-hidden="true">→</span>
+                </Link>
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <ClosingCta
+        heading="Begin a Conversation"
+        body="Every commission begins as dialogue. Tell us about the room, the opening or the garden, and our design team will work through the project with you."
+      />
     </>
   );
 }
