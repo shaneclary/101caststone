@@ -68,6 +68,42 @@ const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRigh
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high));
 
+/** The wall drawn when there is no photo ("go straight to your room"): its size, and where its floor is. */
+const PLAIN_WALL = { width: 1600, height: 1200, floor: 1100 };
+
+function plainWall(): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = PLAIN_WALL.width;
+  canvas.height = PLAIN_WALL.height;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const wall = ctx.createLinearGradient(0, 0, 0, PLAIN_WALL.floor);
+    wall.addColorStop(0, "#ebe5da");
+    wall.addColorStop(1, "#e2dbce");
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, PLAIN_WALL.width, PLAIN_WALL.floor);
+    ctx.fillStyle = "#cfc4b3";
+    ctx.fillRect(0, PLAIN_WALL.floor, PLAIN_WALL.width, PLAIN_WALL.height - PLAIN_WALL.floor);
+    ctx.fillStyle = "#b9ad9a";
+    ctx.fillRect(0, PLAIN_WALL.floor, PLAIN_WALL.width, 4);
+  }
+  return canvas;
+}
+
+/**
+ * Where a piece is first put (its bottom centre). `marked` is the middle of the marked firebox opening,
+ * or null when something else was marked; `floor` is where the floor is on the picture, when known.
+ */
+function restingPlace(shape: Shape, sizing: Sizing, stands: boolean, wall: { width: number; height: number }, scale: number, marked: Point | null, floor: number | null): Point {
+  if (!marked) return { x: wall.width / 2, y: wall.height * (stands ? 0.9 : 0.6) };
+  // Feet on the floor when the floor is known (the sample wall, the plain wall).
+  if (stands && floor !== null) return { x: marked.x, y: floor };
+  // Otherwise its opening centred on the marked length, taken as the opening's mid-height.
+  const hole = openingOf(shape, sizing);
+  const below = hole && shape.opening ? (shape.height - shape.opening.y - shape.opening.height) * sizing.detail + hole.heightIn / 2 : sizing.heightIn / 2;
+  return { x: marked.x, y: Math.min(wall.height, marked.y + below * scale) };
+}
+
 interface Photo {
   source: HTMLCanvasElement;
   width: number;
@@ -272,6 +308,10 @@ export default function WallPreview({ initialPiece }: { initialPiece?: string })
   const [live, setLive] = useState(false);
   /** Which end of the marked length is being dragged: the magnifier follows it. */
   const [marking, setMarking] = useState<"a" | "b" | null>(null);
+  /** No photo: the piece is on a plain drawn wall, sized from a typed width, for the live view. */
+  const [plain, setPlain] = useState(false);
+  const [liveOpening, setLiveOpening] = useState("");
+  const [liveProblem, setLiveProblem] = useState("");
 
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -298,6 +338,8 @@ export default function WallPreview({ initialPiece }: { initialPiece?: string })
   }, [sizing, perInch, anchor]);
 
   const opening = sizing ? openingOf(shape, sizing) : null;
+  /** The middle of the marked length, when that length is the firebox opening: a piece is first put over it. */
+  const markedOpening = kind === "opening" ? { x: (mark.a.x + mark.b.x) / 2, y: (mark.a.y + mark.b.y) / 2 } : null;
   const slack = sizing ? giveOrTake(Math.max(sizing.widthIn, sizing.heightIn), distance(mark.a, mark.b) * view) : 0;
 
   const scene: Scene | null = useMemo(() => {
@@ -320,9 +362,11 @@ export default function WallPreview({ initialPiece }: { initialPiece?: string })
   useEffect(() => {
     if (shownStep.current === step) return;
     shownStep.current = step;
+    // Straight to the room: the live view below opens with the step and takes the screen itself.
+    if (step === "place" && plain) return;
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: "start" });
-  }, [step]);
+  }, [step, plain]);
 
   // Room for the photo.
   useEffect(() => {
@@ -391,6 +435,7 @@ export default function WallPreview({ initialPiece }: { initialPiece?: string })
       copy.height = height;
       copy.getContext("2d")?.drawImage(image, 0, 0, width, height);
       setPhoto({ source: copy, width, height });
+      setPlain(false);
       if (preset) {
         const { a, b, inches: known } = preset.reference;
         setMark({ a: { x: a.x * shrink, y: a.y * shrink }, b: { x: b.x * shrink, y: b.y * shrink } });
@@ -420,21 +465,6 @@ export default function WallPreview({ initialPiece }: { initialPiece?: string })
     void openPhoto(url).finally(() => URL.revokeObjectURL(url));
   }
 
-  /** Where a piece is first put (its bottom centre): over the marked opening when that is what was marked. */
-  function restingPlace(nextShape: Shape, nextSizing: Sizing, stands: boolean, wall: Photo, scale: number): Point {
-    if (kind !== "opening") return { x: wall.width / 2, y: wall.height * (stands ? 0.9 : 0.6) };
-    const middle = { x: (mark.a.x + mark.b.x) / 2, y: (mark.a.y + mark.b.y) / 2 };
-    // Feet on the floor when the photo's floor is known (the sample wall).
-    if (stands && floor !== null) return { x: middle.x, y: floor };
-    // Otherwise its opening centred on the marked length, taken as the opening's mid-height.
-    const hole = openingOf(nextShape, nextSizing);
-    const below =
-      hole && nextShape.opening
-        ? (nextShape.height - nextShape.opening.y - nextShape.opening.height) * nextSizing.detail + hole.heightIn / 2
-        : nextSizing.heightIn / 2;
-    return { x: middle.x, y: Math.min(wall.height, middle.y + below * scale) };
-  }
-
   function place() {
     if (!photo) return;
     if (!Number.isFinite(length) || length <= 0) {
@@ -448,9 +478,34 @@ export default function WallPreview({ initialPiece }: { initialPiece?: string })
     }
     // A mantel starts with its opening as wide as the firebox opening that was marked; anything else at half the photo's width.
     const first = kind === "opening" ? sizeToOpening(shape, length) : sizeToWidth(shape, (photo.width * 0.5) / perInch);
-    setAnchor(restingPlace(shape, first, piece?.stands ?? true, photo, perInch));
+    setAnchor(restingPlace(shape, first, piece?.stands ?? true, photo, perInch, markedOpening, floor));
     setSizing(first);
     begin("place");
+  }
+
+  /** No photo: the piece sized to a typed firebox width, on a plain wall, with the live view already open. */
+  function startLive() {
+    const typed = liveOpening.trim();
+    if (!INCHES_PATTERN.test(typed) || Number(typed) <= 0) {
+      setLiveProblem("Enter your firebox opening’s width in inches, for example 36.");
+      document.getElementById("wall-live-opening")?.focus();
+      return;
+    }
+    const first = sizeToOpening(shape, Number(typed));
+    // Drawn at a scale that leaves the piece room to be stretched: never more than 20 pixels to the inch.
+    const scale = Math.min(20, (PLAIN_WALL.width * 0.6) / first.widthIn, (PLAIN_WALL.floor * 0.7) / first.heightIn);
+    const middle = { x: PLAIN_WALL.width / 2, y: 800 };
+    const half = (Number(typed) * scale) / 2;
+    setPhoto({ source: plainWall(), width: PLAIN_WALL.width, height: PLAIN_WALL.height });
+    setMark({ a: { x: middle.x - half, y: middle.y }, b: { x: middle.x + half, y: middle.y } });
+    setKind("opening");
+    setInches(typed);
+    setFloor(PLAIN_WALL.floor);
+    setAnchor(restingPlace(shape, first, piece?.stands ?? true, PLAIN_WALL, scale, middle, PLAIN_WALL.floor));
+    setSizing(first);
+    setPlain(true);
+    begin("place");
+    setLive(true);
   }
 
   function choosePiece(next: string) {
@@ -470,7 +525,7 @@ export default function WallPreview({ initialPiece }: { initialPiece?: string })
     // A piece that hangs does not belong where one that stands was, and the other way round.
     const stood = piece?.stands ?? true;
     const stands = nextPiece?.stands ?? true;
-    if (stood !== stands) setAnchor((current) => ({ x: current.x, y: restingPlace(nextShape, nextSizing, stands, photo, perInch).y }));
+    if (stood !== stands) setAnchor((current) => ({ x: current.x, y: restingPlace(nextShape, nextSizing, stands, photo, perInch, markedOpening, floor).y }));
   }
 
   const grab = () => {
@@ -509,7 +564,7 @@ export default function WallPreview({ initialPiece }: { initialPiece?: string })
       widthIn: sizing.widthIn,
       heightIn: sizing.heightIn,
       opening,
-      giveOrTakeIn: slack,
+      giveOrTakeIn: plain ? 0 : slack,
       fireboxWidth: kind === "opening" && INCHES_PATTERN.test(inches.trim()) ? inches.trim() : "",
       image: composite(1280)?.toDataURL("image/jpeg", 0.8) ?? "",
     };
@@ -536,41 +591,88 @@ export default function WallPreview({ initialPiece }: { initialPiece?: string })
   return (
     <div>
       {step === "photo" && (
-        <section aria-labelledby="wall-step" className="rounded border border-ecru bg-ivory-50 p-6 sm:p-8">
-          <h2 id="wall-step" ref={heading} tabIndex={-1} className="scroll-mt-28 text-heading focus:outline-none">
-            1. A photo of your wall
-          </h2>
-          <p className="mt-3 max-w-prose text-body text-clay">
-            Stand straight in front of the wall and take the picture square-on. Have one thing in it whose size you know: the firebox
-            opening, or a sheet of letter paper taped to the wall.
-          </p>
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            {/* One button: a phone offers its camera or its photos, a computer its files. The input itself is
-                visually hidden; its label is the button, and takes the focus ring from it. */}
-            <input id="wall-file" type="file" accept="image/*" className="peer sr-only" onChange={chosen} />
-            <label
-              htmlFor="wall-file"
-              className={`${PRIMARY} cursor-pointer peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[3px] peer-focus-visible:outline-clay`}
-            >
-              Add a photo of your wall
-            </label>
-            <button type="button" className={BUTTON} aria-disabled={busy || undefined} onClick={() => !busy && void openPhoto(SAMPLE_WALL.image, SAMPLE_WALL)}>
-              Try it on a sample wall
-            </button>
-          </div>
-          <p className="mt-4 text-caption text-clay">Your photo stays on this device unless you choose to send it to us.</p>
-          {problem && (
-            <p role="alert" className="mt-4 text-caption text-[#9b2c2c]">
-              {problem}
+        <div className="grid gap-6 lg:grid-cols-2">
+          <section aria-labelledby="wall-live-start" className="rounded border border-ecru bg-ivory-50 p-6 sm:p-8">
+            <h2 id="wall-live-start" className="text-heading">
+              Live, in your room
+            </h2>
+            <p className="mt-3 max-w-prose text-body text-clay">
+              No photo needed. Type how wide your firebox opening is; the piece is sized to it, and your phone’s camera shows it on your wall at
+              that size.
             </p>
-          )}
-        </section>
+            <form
+              className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end"
+              onSubmit={(event) => {
+                event.preventDefault();
+                startLive();
+              }}
+              noValidate
+            >
+              <div>
+                <label htmlFor="wall-live-opening" className={LABEL}>
+                  Firebox opening width (inches)
+                </label>
+                <input
+                  id="wall-live-opening"
+                  className={`${CONTROL} sm:w-48`}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={liveOpening}
+                  aria-describedby={liveProblem ? "wall-live-problem" : undefined}
+                  aria-invalid={liveProblem ? true : undefined}
+                  onChange={(event) => {
+                    setLiveOpening(event.target.value);
+                    setLiveProblem("");
+                  }}
+                />
+              </div>
+              <button type="submit" className={PRIMARY}>
+                Size it for the camera
+              </button>
+            </form>
+            {liveProblem && (
+              <p id="wall-live-problem" role="alert" className="mt-4 text-caption text-[#9b2c2c]">
+                {liveProblem}
+              </p>
+            )}
+          </section>
+
+          <section aria-labelledby="wall-step" className="rounded border border-ecru bg-ivory-50 p-6 sm:p-8">
+            <h2 id="wall-step" ref={heading} tabIndex={-1} className="scroll-mt-28 text-heading focus:outline-none">
+              On a photo of your wall
+            </h2>
+            <p className="mt-3 max-w-prose text-body text-clay">
+              Stand straight in front of the wall and take the picture square-on. Have one thing in it whose size you know: the firebox
+              opening, or a sheet of letter paper taped to the wall. You get a rough size and a picture to send us.
+            </p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              {/* One button: a phone offers its camera or its photos, a computer its files. The input itself is
+                  visually hidden; its label is the button, and takes the focus ring from it. */}
+              <input id="wall-file" type="file" accept="image/*" className="peer sr-only" onChange={chosen} />
+              <label
+                htmlFor="wall-file"
+                className={`${BUTTON} cursor-pointer peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[3px] peer-focus-visible:outline-clay`}
+              >
+                Add a photo of your wall
+              </label>
+              <button type="button" className={BUTTON} aria-disabled={busy || undefined} onClick={() => !busy && void openPhoto(SAMPLE_WALL.image, SAMPLE_WALL)}>
+                Try it on a sample wall
+              </button>
+            </div>
+            <p className="mt-4 text-caption text-clay">Your photo stays on this device unless you choose to send it to us.</p>
+            {problem && (
+              <p role="alert" className="mt-4 text-caption text-[#9b2c2c]">
+                {problem}
+              </p>
+            )}
+          </section>
+        </div>
       )}
 
       {photo && step !== "photo" && (
         <>
           <h2 id="wall-step" ref={heading} tabIndex={-1} className="scroll-mt-28 text-heading focus:outline-none">
-            {step === "scale" ? "2. Mark a length you know" : "3. Place it and size it"}
+            {step === "scale" ? "2. Mark a length you know" : plain ? "Size it, then open the camera" : "3. Place it and size it"}
           </h2>
           <p className="mt-2 max-w-prose text-body text-clay">
             {step === "scale"
@@ -744,7 +846,9 @@ export default function WallPreview({ initialPiece }: { initialPiece?: string })
               </p>
               <p id="wall-estimate-note" className="mt-1 max-w-prose text-body text-clay">
                 {opening ? `Opening about ${Math.round(opening.widthIn)} × ${Math.round(opening.heightIn)} in. ` : ""}
-                Give or take {slack} in. This is an estimate from a photo; measurements are verified before anything is made.
+                {plain
+                  ? "This is the size your camera will show. Measurements are verified before anything is made."
+                  : `Give or take ${slack} in. This is an estimate from a photo; measurements are verified before anything is made.`}
               </p>
 
               <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -793,12 +897,28 @@ export default function WallPreview({ initialPiece }: { initialPiece?: string })
                 <button type="button" className={BUTTON} onClick={save}>
                   Save the picture
                 </button>
-                <button type="button" className={BUTTON} onClick={() => begin("scale")}>
-                  Change the marked length
-                </button>
+                {!plain && (
+                  <button type="button" className={BUTTON} onClick={() => begin("scale")}>
+                    Change the marked length
+                  </button>
+                )}
+                {plain && (
+                  <button type="button" className={BUTTON} onClick={() => begin("photo")}>
+                    Use a photo instead
+                  </button>
+                )}
               </div>
 
-              {live && <LiveView shape={shape} image={cutout} sizing={sizing} name={piece?.name ?? ""} stands={piece?.stands ?? true} />}
+              {live && (
+                <LiveView
+                  shape={shape}
+                  image={cutout}
+                  sizing={sizing}
+                  name={piece?.name ?? ""}
+                  stands={piece?.stands ?? true}
+                  onResize={(change) => setSizing((current) => current && stretch(shape, current, change))}
+                />
+              )}
             </div>
           )}
         </>

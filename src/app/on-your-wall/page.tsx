@@ -7,7 +7,7 @@ import { WALL_PIECES } from "@/data/wall-pieces";
 export const metadata: Metadata = {
   title: "See a Mantel on Your Own Wall",
   description:
-    "Take a photo of your fireplace wall, mark one length you know, and place a cast stone mantel on it. Stretch it wider or taller for a rough size, then view it at true size in your room.",
+    "See a cast stone mantel on your own wall: live through your phone's camera at true size, or placed on a photo with one known length marked. Stretch it wider or taller and read off a rough size.",
   alternates: { canonical: "/on-your-wall" },
 };
 
@@ -21,8 +21,8 @@ export default function OnYourWall({ searchParams }: { searchParams: { piece?: s
     <div className="wrap pb-20 pt-12 md:pb-28 md:pt-20">
       <SectionTitle>See It on Your Wall</SectionTitle>
       <p className="max-w-prose text-lead text-clay">
-        Take a photo of your wall, mark one length you know, and place a mantel on it. Stretch it wider or taller and read off a rough
-        size. Then look at it at true size in your room, or send it to us with your inquiry.
+        Two ways to see a mantel on your own wall. Live: your phone’s camera shows it on the wall at true size, and you can make it wider
+        or taller as you look. Or on a photo: mark one length you know, place the piece, read off a rough size and send it to us.
       </p>
 
       <div className="mt-10">

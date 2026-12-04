@@ -155,6 +155,40 @@ export function slices(shape: Shape, sizing: Sizing, box: Box): SliceDraw[] {
   return parts;
 }
 
+/** Where a band of the piece begins or ends: a distance in inches, and the place in its picture (0 to 1) that falls there. */
+export interface Edge {
+  at: number;
+  of: number;
+}
+
+/**
+ * The piece as bands across and down, for building it as a surface whose middle stretches (the live
+ * view): edges in inches from its left and from its top, each with the place in the picture that falls
+ * there. The same division `slices` paints with. An edge that repeats the one before it (no fixed band
+ * on that side) is left out, so a plain rectangle comes back as two edges each way.
+ */
+export function bands(shape: Shape, sizing: Sizing): { columns: Edge[]; rows: Edge[] } {
+  const along = (first: number, last: number, whole: number, room: number): Edge[] => {
+    const fixed = (first + last) * sizing.detail;
+    // Fixed bands keep their own scale; only when there is no room for both are they squeezed to meet.
+    const squeeze = fixed > room ? room / fixed : 1;
+    const firstEnds = first * sizing.detail * squeeze;
+    // Squeezed, the two meet at exactly one place: no sliver of a middle left by rounding.
+    const lastBegins = squeeze < 1 ? firstEnds : room - last * sizing.detail;
+    const edges = [
+      { at: 0, of: 0 },
+      { at: firstEnds, of: first / whole },
+      { at: lastBegins, of: (whole - last) / whole },
+      { at: room, of: 1 },
+    ];
+    return edges.filter((edge, index) => index === 0 || edge.at !== edges[index - 1].at || edge.of !== edges[index - 1].of);
+  };
+  return {
+    columns: along(shape.slice.left, shape.slice.right, shape.width, sizing.widthIn),
+    rows: along(shape.slice.top, shape.slice.bottom, shape.height, sizing.heightIn),
+  };
+}
+
 export function describeSize(widthIn: number, heightIn: number): string {
   return `${Math.round(widthIn)} in wide × ${Math.round(heightIn)} in tall`;
 }

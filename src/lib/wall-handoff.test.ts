@@ -51,3 +51,14 @@ test("the picture comes back out as the JPEG file's bytes, and anything else as 
   assert.equal(handoffImageBytes({ ...handoff, image: "data:image/jpeg;base64,not base64!" }), null);
   assert.equal(handoffImageBytes({ ...handoff, image: "data:image/jpeg;base64,iVBORw0KGgo=" }), null); // a PNG under a JPEG label
 });
+
+test("a size set by hand, with no photo behind it, says so and makes no claim of accuracy", () => {
+  const byHand = readHandoff(JSON.stringify({ ...handoff, giveOrTakeIn: 0 }));
+  assert.ok(byHand);
+  assert.equal(
+    handoffMessage(byHand),
+    handoffMessage(handoff).replace(/These are estimates from a photo, give or take \d+ in\.$/, "Sized by eye in the live view, not measured."),
+  );
+  assert.ok(handoffMessage(byHand).endsWith("Sized by eye in the live view, not measured."));
+  assert.equal(readHandoff(JSON.stringify({ ...handoff, giveOrTakeIn: -1 })), null);
+});

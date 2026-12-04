@@ -127,61 +127,6 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene, scale: nu
   ctx.restore();
 }
 
-/**
- * The piece on its own, on a clear background, for the live view. A cut-out is drawn at its picture's own
- * sharpness (nothing is gained beyond that), the longest side capped; an outline at a fixed, ample size.
- */
-export function renderPiece(shape: Shape, image: CanvasImageSource | null, sizing: Sizing, longest = 2048): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  const longer = Math.max(sizing.widthIn, sizing.heightIn);
-  const perInch = image ? Math.min(1 / sizing.detail, longest / longer) : 1024 / longer;
-  canvas.width = Math.max(1, Math.round(sizing.widthIn * perInch));
-  canvas.height = Math.max(1, Math.round(sizing.heightIn * perInch));
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
-  if (image) {
-    ctx.imageSmoothingQuality = "high";
-    for (const part of slices(shape, sizing, { x: 0, y: 0, width: canvas.width, height: canvas.height })) {
-      ctx.drawImage(image, part.sx, part.sy, part.sw, part.sh, part.dx, part.dy, part.dw, part.dh);
-    }
-  } else {
-    // A solid frame the size of the piece, open in the middle, so it reads against any wall.
-    const edge = Math.max(8, Math.round(Math.min(canvas.width, canvas.height) * 0.035));
-    ctx.fillStyle = INK;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = PAPER;
-    ctx.fillRect(edge * 0.3, edge * 0.3, canvas.width - edge * 0.6, canvas.height - edge * 0.6);
-    ctx.fillStyle = INK;
-    ctx.fillRect(edge * 0.7, edge * 0.7, canvas.width - edge * 1.4, canvas.height - edge * 1.4);
-    ctx.clearRect(edge, edge, canvas.width - edge * 2, canvas.height - edge * 2);
-  }
-  return canvas;
-}
-
-/** A size tag for the live view: dark words on a pale plate. */
-export function renderTag(words: string): HTMLCanvasElement {
-  const size = 44;
-  const font = `600 ${size}px Inter, system-ui, sans-serif`;
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
-  ctx.font = font;
-  canvas.width = Math.ceil(ctx.measureText(words).width + size * 1.6);
-  canvas.height = size * 2;
-  // Sizing a canvas clears its settings, so they are set after it.
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
-  ctx.font = font;
-  ctx.fillStyle = INK;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(words, canvas.width / 2, canvas.height / 2 + size * 0.04);
-  return canvas;
-}
-
 /** The picture to save or send: the scene at up to `maxWidth` pixels wide, with a caption strip under it. */
 export function renderComposite(scene: Scene, caption: string, maxWidth = 1600): HTMLCanvasElement {
   const scale = Math.min(1, maxWidth / scene.photoWidth);
