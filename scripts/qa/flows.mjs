@@ -39,6 +39,20 @@ const browser = await launchBrowser();
 const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
+// These checks send the inquiry form. A build that carries a database's address (.env.production does, for the
+// pilot) would file every one of them in that database, so stop before anything is sent.
+{
+  const page = await desktop.newPage();
+  await page.goto(baseUrl + "/portal");
+  const unconnected = await page.getByRole("heading", { name: "The portal isn’t connected yet" }).waitFor({ timeout: 10000 }).then(() => true, () => false);
+  await page.close();
+  if (!unconnected) {
+    console.error("This build is connected to a database. Build it without one for these checks:\n  NEXT_PUBLIC_SUPABASE_URL= npx next build");
+    await browser.close();
+    process.exit(2);
+  }
+}
+
 // Redirects from the old live site.
 for (const [from, expected] of [
   ["/heritage", "/collections/heritage"],

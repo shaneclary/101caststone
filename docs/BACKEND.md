@@ -32,7 +32,9 @@ Flood limits on the form, also in the database: 5 inquiries an hour from one ema
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = the publishable key (`sb_publishable_…`)
 
    then redeploy. (Connecting the project through Vercel's Supabase integration sets these for you; the
-   legacy name `NEXT_PUBLIC_SUPABASE_ANON_KEY` is read too.)
+   legacy name `NEXT_PUBLIC_SUPABASE_ANON_KEY` is read too.) For the pilot the values are in `.env.production`
+   instead, because the build could not be given them in Vercel; whatever is set in Vercel wins over that file.
+   If the shared project's publishable key is ever rotated, change it there or in that file.
 4. **Create the staff accounts**: Supabase dashboard → Authentication → Users → Add user → Create new
    user, with "Auto Confirm User" ticked. One per person.
 5. **Put them on the staff list** (SQL editor), after their accounts exist:
@@ -95,8 +97,9 @@ copy the rows and files across, change the three variables, then run the teardow
 npm test                                   # unit tests (form rules, upload rules, portal helpers)
 supabase/tests/run-local.sh                # the access rules, on a plain local Postgres
 
-# Public site, no database configured
-npx next build && npx next start -p 3000 &
+# Public site, no database configured. The empty value matters: .env.production carries the pilot database's
+# address, and without it these checks would file their test inquiries there (flows.mjs refuses to start).
+NEXT_PUBLIC_SUPABASE_URL= npx next build && npx next start -p 3000 &
 node scripts/qa/flows.mjs http://localhost:3000 ./qa-out
 node scripts/qa/audit.mjs http://localhost:3000 ./qa-out          # needs: npm install --no-save axe-core@4.10.2
 node scripts/qa/layout-scan.mjs http://localhost:3000             # ten minutes: anything cut off, covered or unreachable at 23 screen sizes
