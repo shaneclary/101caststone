@@ -112,7 +112,7 @@ export default function ProductPage({ params }: { params: Params }) {
                 {product.style} · {collection.title}
               </p>
               {/* A step smaller on tablets: at full display size "Contemporary" is wider than this column there */}
-              <h1 className="mt-3 text-balance md:text-[2.75rem] lg:text-display">{product.name}</h1>
+              <h1 className="mt-3 text-balance break-words md:text-[2.75rem] lg:text-display">{product.name}</h1>
               <p className="mt-6 text-lead text-clay">{product.description}</p>
 
               {/* Wraps: on tablets this column is narrower than the two buttons side by side */}

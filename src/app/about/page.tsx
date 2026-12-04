@@ -26,7 +26,7 @@ export default function About() {
             building contractors and residential customers.
           </p>
 
-          <div className="mt-16 grid gap-10 md:grid-cols-12 md:items-center md:gap-16">
+          <div className="mt-16 grid gap-10 md:grid-cols-12 md:items-center lg:gap-16">
             <figure className="md:col-span-7">
               <div className="relative aspect-[3/2] overflow-hidden rounded bg-ivory-200">
                 <Image

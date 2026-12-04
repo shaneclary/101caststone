@@ -252,6 +252,71 @@ await check("no page scrolls sideways on a phone, a tablet (portrait and landsca
   assert(wide.length === 0, wide.join("; "));
 });
 
+// Short screens. The home hero once lost its photo and put its headline above the top of the page on a
+// phone held sideways, and slid the headline under the header in a short laptop window.
+await check("home hero keeps its photo, headline and buttons on a phone held sideways and in a short window", async () => {
+  const seen = [];
+  for (const [width, height] of [[844, 390], [932, 430], [1024, 540], [1366, 633]]) {
+    const context = await browser.newContext({ viewport: { width, height } });
+    const page = await context.newPage();
+    await page.goto(baseUrl + "/");
+    const hero = await page.evaluate(() => {
+      const section = document.querySelector("main section");
+      // The frame, not the image: the image is scaled and drifts inside it.
+      const photo = section.querySelector("img").parentElement.getBoundingClientRect();
+      const heading = section.querySelector("h1").getBoundingClientRect();
+      const header = document.querySelector("header").getBoundingClientRect();
+      const buttons = [...section.querySelectorAll("a.btn")].map((a) => a.getBoundingClientRect());
+      const covered = (r) => !section.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 4));
+      return {
+        photoHeight: Math.round(photo.height),
+        headingTop: Math.round(heading.top),
+        headerBottom: Math.round(header.bottom),
+        headingCovered: covered(heading),
+        buttonsInsidePhoto: buttons.every((r) => r.top >= photo.top && r.bottom <= photo.bottom),
+      };
+    });
+    assert(hero.photoHeight >= 200, `${width}x${height}: the photo is ${hero.photoHeight}px tall`);
+    assert(hero.headingTop >= hero.headerBottom && !hero.headingCovered, `${width}x${height}: the headline starts at ${hero.headingTop}px, the header ends at ${hero.headerBottom}px`);
+    assert(hero.buttonsInsidePhoto, `${width}x${height}: the buttons sit outside the photo`);
+    seen.push(`${width}x${height} photo ${hero.photoHeight}px`);
+    await closePage(page);
+    await context.close();
+  }
+  return seen.join(", ");
+});
+
+await check("menu: with large text on a small phone the last link can still be scrolled to", async () => {
+  const context = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.goto(baseUrl + "/");
+  await page.addStyleTag({ content: "html { font-size: 130% !important; }" });
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  const last = page.locator("#site-menu-panel a").last();
+  await last.scrollIntoViewIfNeeded();
+  const box = await last.boundingBox();
+  assert(box && box.y >= 0 && box.y + box.height <= 640, `the last link sits at ${Math.round(box?.y ?? -1)} to ${Math.round((box?.y ?? 0) + (box?.height ?? 0))}px of 640`);
+  const text = (await last.textContent())?.trim();
+  await closePage(page);
+  await context.close();
+  return `"${text}" reachable`;
+});
+
+await check("portfolio viewer: the close button is on screen on a phone held sideways", async () => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.goto(baseUrl + "/works");
+  await page.locator("main button").first().click();
+  const close = page.getByRole("dialog").getByRole("button", { name: "Close" });
+  await close.waitFor();
+  await page.waitForTimeout(400);
+  const box = await close.boundingBox();
+  assert(box && box.y >= 0 && box.x + box.width <= 844, `the close button sits at x ${Math.round(box?.x ?? -1)}, y ${Math.round(box?.y ?? -1)}`);
+  await page.keyboard.press("Escape");
+  await closePage(page);
+  await context.close();
+});
+
 await check("redirect /surrounds goes to window & door trims", async () => {
   const response = await fetch(baseUrl + "/surrounds", { redirect: "manual" });
   const location = response.headers.get("location") ?? "";

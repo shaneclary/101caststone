@@ -76,6 +76,7 @@ supabase/tests/run-local.sh                # the access rules, on a plain local 
 npx next build && npx next start -p 3000 &
 node scripts/qa/flows.mjs http://localhost:3000 ./qa-out
 node scripts/qa/audit.mjs http://localhost:3000 ./qa-out          # needs: npm install --no-save axe-core@4.10.2
+node scripts/qa/layout-scan.mjs http://localhost:3000             # ten minutes: anything cut off, covered or unreachable at 23 screen sizes
 
 # Intake saving, attachments and the portal, against the in-memory stand-in (scripts/qa/supabase-stub.mjs)
 NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stub npx next build

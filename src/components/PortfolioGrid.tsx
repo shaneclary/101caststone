@@ -96,7 +96,8 @@ export default function PortfolioGrid({
           <Dialog.Title className="sr-only">{label}</Dialog.Title>
           <Dialog.Close
             aria-label="Close"
-            className="absolute right-5 top-5 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-ivory-50 text-basalt shadow-md hover:text-sienna-700 md:-right-3 md:-top-3"
+            // Hangs off the corner from md up; on a short screen the viewer fills the height, so it moves back inside.
+            className="absolute right-5 top-5 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-ivory-50 text-basalt shadow-md hover:text-sienna-700 md:-right-3 md:-top-3 [@media(max-height:500px)]:right-5 [@media(max-height:500px)]:top-5"
           >
             <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path d="M18 6L6 18M6 6l12 12" />

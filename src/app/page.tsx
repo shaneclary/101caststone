@@ -43,9 +43,12 @@ const INSTALLATIONS = [
 export default function Home() {
   return (
     <>
-      {/* HERO: the photo sets the impression; the statement sits on its lower-left from md up and below it on phones */}
-      <section className="relative bg-ivory p-4 md:h-[calc(100svh-5rem)] md:p-6 lg:p-8 [@media(max-height:500px)]:h-auto">
-        <div className="relative h-[50svh] w-full overflow-hidden rounded bg-ecru md:h-full">
+      {/* HERO: the photo sets the impression; the statement sits on its lower-left from md up and below it on phones.
+          From md up the two share one grid cell, so the photo is never shorter than the statement plus its margins:
+          on a short screen (a phone held sideways, a small laptop window) the hero grows past the fold instead of
+          losing its photo or pushing the headline under the header. */}
+      <section className="bg-ivory p-4 md:grid md:min-h-[calc(100svh-5rem)] md:p-6 lg:p-8">
+        <div className="relative h-[50svh] w-full overflow-hidden rounded bg-ecru md:col-start-1 md:row-start-1 md:h-auto">
           <Image
             src={heroImg}
             alt="A couple with a glass of red wine beside a lit fireplace with a pale stone mantel set in a fieldstone chimney wall, a dining room behind them"
@@ -55,7 +58,7 @@ export default function Home() {
             priority
           />
         </div>
-        <div className="px-2 pb-6 pt-10 text-center md:absolute md:bottom-14 md:left-14 md:max-w-[34rem] md:rounded md:bg-ivory/[0.92] md:p-10 md:text-left md:backdrop-blur-sm lg:bottom-20 lg:left-20">
+        <div className="px-2 pb-6 pt-10 text-center md:relative md:col-start-1 md:row-start-1 md:mx-8 md:mb-8 md:mt-6 md:max-w-[34rem] md:self-end md:justify-self-start md:rounded md:bg-ivory/[0.92] md:p-10 md:text-left md:backdrop-blur-sm lg:mx-12 lg:mb-12">
           <p className="eyebrow mb-4">101 Cast Stone · Atascadero, California</p>
           <h1 className="text-balance">Cast stone, made by hand on the Central Coast.</h1>
           <p className="mx-auto mt-4 max-w-md text-body text-clay md:mx-0">
@@ -108,7 +111,7 @@ export default function Home() {
 
       {/* THE WORKSHOP: a real photo of the manufacturing floor and the four steps */}
       <section id="workshop" className="bg-ecru/50 py-20 md:py-28" aria-labelledby="workshop-heading">
-        <div className="wrap grid gap-10 md:grid-cols-12 md:gap-16">
+        <div className="wrap grid gap-10 md:grid-cols-12 lg:gap-16">
           <div className="md:col-span-7">
             <div className="relative aspect-[3/2] overflow-hidden rounded bg-ivory-200">
               <Image

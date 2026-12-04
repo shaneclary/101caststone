@@ -68,7 +68,9 @@ export function DesktopMenu() {
       {isMenuOpen && (
         <div
           id={MENU_PANEL_ID}
-          className="absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-4rem)] overflow-hidden rounded border border-ecru bg-ivory-50 shadow-2xl animate-fade-in"
+          // Never taller than the screen below the header: with large text or a short screen the panel scrolls
+          // instead of leaving its last links (the inquiry link among them) off-screen under a sticky header.
+          className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] w-72 max-w-[calc(100vw-4rem)] overflow-y-auto overscroll-contain rounded border border-ecru bg-ivory-50 shadow-2xl animate-fade-in md:max-h-[calc(100dvh-6rem)]"
         >
           <nav aria-label="Site menu" className="py-2">
             <Link
