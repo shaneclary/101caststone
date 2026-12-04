@@ -1,6 +1,23 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
+  // Standard protective headers on every response. The camera is allowed for this site itself: the staff
+  // portal records with it and the wall preview opens it.
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self' mailto:" },
+          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()' },
+        ],
+      },
+    ];
+  },
   images: {
     // WebP only: measured on this site's photos, sharp's AVIF output was 40-75% larger and
     // 20-30x slower to encode (the hero: 312 KB in 11.9 s vs 176 KB in 0.4 s at quality 75).

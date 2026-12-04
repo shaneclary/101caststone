@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   INQUIRY_EMAIL,
@@ -558,6 +559,10 @@ export default function InquiryForm({ initialProduct }: { initialProduct?: strin
           {status === "sending" ? "Sending your inquiry…" : status === "uploading" ? "Uploading your files…" : ""}
         </p>
         <p className="mt-4 text-caption text-clay">We typically respond within 1–2 business days.</p>
+        <p className="mt-2 text-caption text-clay">
+          We use what you send only to answer you and work on your project.{" "}
+          <Link href="/privacy" className="text-link">Privacy Policy</Link>
+        </p>
       </div>
     </form>
   );
