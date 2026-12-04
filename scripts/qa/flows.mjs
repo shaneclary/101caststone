@@ -218,6 +218,22 @@ await check("home: featured tiles link to works; no dead buttons", async () => {
   await closePage(page);
 });
 
+await check("no page scrolls sideways on a phone, a tablet (portrait and landscape) or a laptop", async () => {
+  const wide = [];
+  for (const width of [360, 768, 1024, 1280]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
+    const page = await context.newPage();
+    for (const path of ["/", "/collections", "/collections/contemporary-surround", "/works", "/process", "/commissions", "/about", "/technical-info", "/contact", "/faq", "/nope"]) {
+      await page.goto(baseUrl + path, { waitUntil: "domcontentloaded" });
+      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      if (scrollWidth > width) wide.push(`${path} is ${scrollWidth}px wide at ${width}px`);
+    }
+    await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+    await context.close();
+  }
+  assert(wide.length === 0, wide.join("; "));
+});
+
 await check("redirect /surrounds goes to window & door trims", async () => {
   const response = await fetch(baseUrl + "/surrounds", { redirect: "manual" });
   const location = response.headers.get("location") ?? "";

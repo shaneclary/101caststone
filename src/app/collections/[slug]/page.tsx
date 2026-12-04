@@ -111,10 +111,12 @@ export default function ProductPage({ params }: { params: Params }) {
               <p className="eyebrow">
                 {product.style} · {collection.title}
               </p>
-              <h1 className="mt-3 text-balance">{product.name}</h1>
+              {/* A step smaller on tablets: at full display size "Contemporary" is wider than this column there */}
+              <h1 className="mt-3 text-balance md:text-[2.75rem] lg:text-display">{product.name}</h1>
               <p className="mt-6 text-lead text-clay">{product.description}</p>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              {/* Wraps: on tablets this column is narrower than the two buttons side by side */}
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Link href={`/contact?product=${encodeURIComponent(product.name)}#inquiry`} className="btn btn-primary">
                   Inquire About This Piece
                 </Link>

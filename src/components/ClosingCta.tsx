@@ -27,7 +27,8 @@ export default function ClosingCta({
         </h2>
         <div className="md:col-span-5">
           <p className="text-body text-ivory/80">{body}</p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+          {/* Wraps: on tablets this column is narrower than the two buttons side by side */}
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Link href={primary.href} className="btn btn-inverse">
               {primary.label}
             </Link>
