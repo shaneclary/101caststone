@@ -99,6 +99,10 @@ function watch(page) {
 
 const axeFindings = [];
 async function audit(page, label) {
+  // A control pressed a moment ago is still fading between its two colours (0.2s, globals.css); a contrast
+  // reading taken mid-fade fails on colours no one ever reads. Let transitions finish first.
+  // eslint-disable-next-line no-undef
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => {}))));
   await page.screenshot({ path: join(outDir, `portal-${label}.png`), fullPage: true });
   if (!axe) return;
   await page.addScriptTag({ content: axe });
