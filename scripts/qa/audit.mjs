@@ -1,6 +1,6 @@
 // Runtime CX audit harness: screenshots, axe-core, console errors, failed requests.
 // Usage (against a running build): node scripts/qa/audit.mjs <baseUrl> <outDir> [label]
-import { launchBrowser, axeSource as loadAxe } from "./browser.mjs";
+import { launchBrowser, axeSource as loadAxe, warmImages } from "./browser.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -16,6 +16,8 @@ const viewports = {
   desktop: { width: 1440, height: 900 },
 };
 const motions = ["no-preference", "reduce"];
+
+await warmImages(baseUrl, routes);
 
 const browser = await launchBrowser();
 const report = [];

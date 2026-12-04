@@ -1,6 +1,6 @@
 // End-to-end customer-flow checks against a running build.
 // Usage (against a running build): node scripts/qa/flows.mjs <baseUrl> <outDir>
-import { launchBrowser } from "./browser.mjs";
+import { launchBrowser, warmImages } from "./browser.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -10,16 +10,30 @@ mkdirSync(outDir, { recursive: true });
 
 const results = [];
 async function check(name, fn) {
+  let result;
   try {
     const detail = await fn();
-    results.push({ name, ok: true, detail: detail ?? "" });
+    result = { name, ok: true, detail: detail ?? "" };
   } catch (error) {
-    results.push({ name, ok: false, detail: String(error?.message ?? error).slice(0, 500) });
+    result = { name, ok: false, detail: String(error?.message ?? error).slice(0, 500) };
   }
+  results.push(result);
+  // Printed as each check finishes, so a stalled run shows where it stopped.
+  console.log(`${result.ok ? "PASS" : "FAIL"}  ${result.name}${result.detail ? `  — ${result.detail}` : ""}`);
 }
 function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
+
+// Let image requests finish before a page goes away. `next start` (14.2) never answers an image
+// size again once its first request was aborted mid-optimization, which then stalls every later
+// "networkidle" wait in this run. Vercel's own image service is not affected.
+async function closePage(page) {
+  await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  await page.close();
+}
+
+await warmImages(baseUrl, ["/", "/collections", "/collections/provence", "/works", "/process", "/commissions", "/about", "/technical-info", "/contact", "/faq"]);
 
 const browser = await launchBrowser();
 const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -60,7 +74,7 @@ await check("per-page titles are distinct", async () => {
     await page.goto(baseUrl + path);
     titles[path] = await page.title();
   }
-  await page.close();
+  await closePage(page);
   const unique = new Set(Object.values(titles));
   assert(unique.size === Object.keys(titles).length, JSON.stringify(titles));
   return JSON.stringify(titles);
@@ -89,9 +103,12 @@ await check("collections deep link opens the product and Back closes it", async 
   await page.goto(baseUrl + "/collections#outdoor");
   await page.waitForTimeout(600);
   assert((await page.getByRole("dialog").count()) === 0, "category hash opened a dialog");
+  // The smooth scroll takes about a second in current Chrome; wait for it to land instead of sampling mid-flight.
+  const landed = () => Math.abs(document.querySelector("#outdoor").getBoundingClientRect().top) < 200;
+  await page.waitForFunction(landed, null, { timeout: 5000 }).catch(() => {});
   const outdoorTop = await page.locator("#outdoor").evaluate((el) => el.getBoundingClientRect().top);
   assert(Math.abs(outdoorTop) < 200, `#outdoor not scrolled into view (top=${outdoorTop})`);
-  await page.close();
+  await closePage(page);
 });
 
 await check("product inquiry carries the product into the form", async () => {
@@ -103,7 +120,7 @@ await check("product inquiry carries the product into the form", async () => {
   await page.waitForURL(/\/contact\?product=/);
   const value = await page.getByLabel(/Interested in/i).inputValue();
   assert(value === "Royal Acanthus", `prefill ${value}`);
-  await page.close();
+  await closePage(page);
 });
 
 await check("inquiry form: validation, then graceful hand-off when the email service is not configured", async () => {
@@ -127,7 +144,7 @@ await check("inquiry form: validation, then graceful hand-off when the email ser
   await page.getByRole("button", { name: /Back to the form/i }).click();
   const kept = await page.getByLabel(/^Email/i).inputValue();
   assert(kept === "visitor@example.com", `values lost: ${kept}`);
-  await page.close();
+  await closePage(page);
 });
 
 await check("API rejects bad input and junk", async () => {
@@ -157,7 +174,7 @@ await check("desktop menu: aria-expanded, Escape closes and restores focus, outs
   // Click empty page margin (the middle of /works is now a grid of photo buttons).
   await page.mouse.click(30, 450);
   assert((await toggle.getAttribute("aria-expanded")) === "false", "outside click did not close");
-  await page.close();
+  await closePage(page);
 });
 
 await check("mobile: bottom nav has 5 tabs, does not cover the footer, sits under an open modal", async () => {
@@ -174,7 +191,7 @@ await check("mobile: bottom nav has 5 tabs, does not cover the footer, sits unde
     return copyright.getBoundingClientRect().bottom > nav.getBoundingClientRect().top ? "covered" : "clear";
   });
   assert(covered === "clear", `footer ${covered}`);
-  await page.close();
+  await closePage(page);
 });
 
 await check("reduced motion: nothing stays invisible", async () => {
@@ -198,7 +215,7 @@ await check("home: featured tiles link to works; no dead buttons", async () => {
   assert(deadButtons.length === 0, `buttons on home: ${deadButtons}`);
   const tileLinks = await page.locator('main a[href="/works"]').count();
   assert(tileLinks >= 6, `links to /works: ${tileLinks}`);
-  await page.close();
+  await closePage(page);
 });
 
 await check("redirect /surrounds goes to window & door trims", async () => {
@@ -226,7 +243,7 @@ await check("long emoji message falls back to the email app without crashing", a
   const text = await page.getByRole("status").first().textContent();
   assert(/longer than an email link/.test(text ?? ""), "missing shortened-message notice");
   assert(errors.length === 0, errors.join("; "));
-  await page.close();
+  await closePage(page);
 });
 
 await check("desktop menu closes when keyboard focus moves past it", async () => {
@@ -239,7 +256,7 @@ await check("desktop menu closes when keyboard focus moves past it", async () =>
   assert((await toggle.getAttribute("aria-haspopup")) === null, "aria-haspopup still set");
   for (let i = 0; i < 12; i++) await page.keyboard.press("Tab");
   assert((await toggle.getAttribute("aria-expanded")) === "false", "menu stayed open after tabbing out");
-  await page.close();
+  await closePage(page);
 });
 
 await check("portfolio: a tile opens the lightbox, steps through photos and closes", async () => {
@@ -260,7 +277,7 @@ await check("portfolio: a tile opens the lightbox, steps through photos and clos
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
   assert((await page.getByRole("dialog").count()) === 0, "Escape did not close");
-  await page.close();
+  await closePage(page);
   return `${total} tiles`;
 });
 
@@ -271,7 +288,7 @@ await check("product dialog shows a photo gallery", async () => {
   await dialog.waitFor({ timeout: 4000 });
   const thumbs = await dialog.getByRole("button", { name: /^Show photo \d+ of/ }).count();
   assert(thumbs >= 3, `thumbnails ${thumbs}`);
-  await page.close();
+  await closePage(page);
   return `${thumbs} photos`;
 });
 
@@ -287,7 +304,7 @@ await check("product page: gallery, specification and an inquiry link that carri
   assert(href === "/contact?product=Provence#inquiry", `cta ${href}`);
   const ld = await page.$$eval('script[type="application/ld+json"]', (s) => s.map((x) => JSON.parse(x.textContent)["@type"]));
   assert(ld.includes("Product"), `json-ld ${ld}`);
-  await page.close();
+  await closePage(page);
   return `${thumbs} photos`;
 });
 
@@ -296,10 +313,9 @@ await check("technical information lists the three documents with request links"
   await page.goto(baseUrl + "/technical-info");
   const requests = await page.locator('a[href*="/contact?product="]').count();
   assert(requests >= 3, `request links ${requests}`);
-  await page.close();
+  await closePage(page);
 });
 
 await browser.close();
 writeFileSync(join(outDir, "flows.json"), JSON.stringify(results, null, 2));
-for (const r of results) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.name}${r.detail ? `  — ${r.detail}` : ""}`);
 console.log(`${results.filter((r) => r.ok).length}/${results.length} passed`);
