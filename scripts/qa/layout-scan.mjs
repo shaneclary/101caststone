@@ -319,6 +319,29 @@ for (const [label, width, height, touch, fontScale] of viewports) {
       await page.getByText("Standing it in the room needs a phone or tablet with AR", { exact: false }).waitFor({ timeout: 30000 });
       record(label, route, "wall: live view", await page.evaluate(scan, "main"));
       states += 3;
+
+      // The live start: no photo, an opening width and straight to the camera's size. Once as Android and
+      // computers see it (the 3D viewer), once as an iPhone does (two buttons for Apple's AR viewer).
+      const liveStart = async (target) => {
+        await target.goto(base + route, { waitUntil: "load" });
+        if (fontScale) { await target.addStyleTag({ content: `html { font-size: ${fontScale * 100}% !important; }` }); await target.waitForTimeout(100); }
+        await target.getByLabel("Firebox opening width (inches)").fill("42");
+        await target.getByRole("button", { name: "Size it for the camera" }).click();
+        await target.getByRole("heading", { name: "At true size in your room" }).waitFor();
+      };
+      await liveStart(page);
+      await page.getByText("Standing it in the room needs a phone or tablet with AR", { exact: false }).waitFor({ timeout: 30000 });
+      record(label, route, "wall: live start", await page.evaluate(scan, "main"));
+      const iphone = await ctx.newPage();
+      await iphone.addInitScript(() => {
+        const supports = DOMTokenList.prototype.supports;
+        DOMTokenList.prototype.supports = function (token) { return token === "ar" ? true : supports.call(this, token); };
+      });
+      await liveStart(iphone);
+      await iphone.getByText("With size buttons, four buttons hang above the piece", { exact: false }).waitFor({ timeout: 30000 });
+      record(label, route, "wall: live start (iPhone)", await iphone.evaluate(scan, "main"));
+      await iphone.close();
+      states += 2;
     }
   }
   await ctx.close();

@@ -1,8 +1,13 @@
 # Wall preview: where its pictures and files come from
 
-The wall preview is the page at `/on-your-wall`. A visitor adds a photo of their wall, marks one
-length they know, places a piece on it, stretches it, and reads off a rough size. From there they can
-send it with an inquiry or stand it in their room at true size through their phone's AR.
+The wall preview is the page at `/on-your-wall`. There are two ways in:
+
+- **Live, in the room.** A visitor types their firebox opening's width, the piece is sized to it,
+  and their phone's AR shows it at that size on their own wall. No photo.
+- **On a photo.** A visitor adds a photo of their wall, marks one length they know, places a piece
+  on it, stretches it, and reads off a rough size. The live view opens from there too.
+
+Either way they can send the result with an inquiry.
 
 | Part | Where |
 | --- | --- |
@@ -11,8 +16,12 @@ send it with an inquiry or stand it in their room at true size through their pho
 | Painting the photo, piece and sizes | `src/components/wall/draw.ts` |
 | The pieces that can be placed | `src/data/wall-pieces.ts` |
 | Hand-off to the inquiry form (tested) | `src/lib/wall-handoff.ts`, read in `src/components/InquiryForm.tsx` |
-| The 3D file for the live view (tested) | `src/lib/wall-model.ts` |
+| What stands at the wall in the live view, in inches (tested) | `src/lib/wall-scene.ts` |
+| That, written as a 3D file for Android and computers (tested) | `src/lib/wall-glb.ts` |
+| That, written as a 3D file for iPhone and iPad (tested) | `src/lib/wall-usdz.ts` |
+| The live view's pictures: cut-out, shadow, size tag, buttons | `src/components/wall/pictures.ts` |
 | The live view | `src/components/wall/LiveView.tsx` |
+| Checking an iPhone file with Pixar's USD library | `scripts/wall/check-usdz.py` |
 
 ## How the size is worked out
 
@@ -76,17 +85,83 @@ wide). `src/data/wall-pieces.ts` repeats its numbers.
 
 ## The live view
 
-`src/lib/wall-model.ts` writes a small 3D file (`.glb`): a flat, upright picture of the piece at the
-size on screen, standing on the floor, with a size tag above it. Google's `<model-viewer>` hands it
-to the phone's own AR:
+The piece in the camera is a flat picture at the size on screen: the cut-out, a soft shadow on the
+wall behind it, and a size tag above it. `src/lib/wall-scene.ts` describes those as panels measured
+in inches. Stretching moves the corners of a 4 × 4 grid over the one picture, the same nine-part rule
+the page uses, so legs and mouldings keep their size in the camera too.
 
-- **iPhone and iPad:** AR Quick Look. `<model-viewer>` converts the file to Apple's format (USDZ)
-  on the phone. Quick Look has no way to report anything back to the page.
-- **Android:** WebXR in Chrome, on phones with Google Play Services for AR.
+The two kinds of phone need different files and are handled differently:
 
-It is set to true scale (`ar-scale="fixed"`) on the floor (`ar-placement="floor"`). Floor placement
-is the dependable one on both systems; a piece that hangs on the wall is shown standing at floor
-level, and the page says so.
+| | iPhone and iPad | Android |
+| --- | --- | --- |
+| AR | Apple's AR Quick Look, outside the page | Chrome's WebXR, in the page |
+| File | `.usdz`, written by `wall-usdz.ts` | `.glb`, written by `wall-glb.ts` |
+| Opened by | a link marked `rel="ar"` | Google's `<model-viewer>` |
+| Changing size in the camera | buttons that are part of the file | page buttons laid over the camera |
+
+Safari has no AR of its own, and a page hears nothing back from Quick Look. So an iPhone's file
+carries everything: which surface to look for, the true size (`#allowsContentScaling=0` on the link
+stops pinching from changing it), and in the second kind of file, the sizes to step between.
+
+**Why Quick Look and not an AR engine that runs in Safari.** Quick Look uses the phone's own
+tracking, which finds walls and measures in true inches. 8th Wall's engine, the strongest that runs
+inside Safari and free to use since 2026, tracks horizontal surfaces only (its own forum says so),
+which is no use for a piece that hangs on a wall. Variant Launch brings Chrome-style AR to iPhones
+through an App Clip; it is a paid service, and worth a look only if page buttons over the camera on
+iPhone ever matter more than its cost.
+
+### Wall or floor
+
+The visitor chooses. The wall is the default.
+
+- **Wall.** The file asks for a vertical surface (`preliminary:planeAnchoring:alignment =
+  "vertical"`; `ar-placement="wall"` on Android).
+- **Floor.** It asks for a horizontal one and the piece stands upright on it, without the shadow.
+
+On a wall, Quick Look lays the model's ground plane against the wall and points the model's up axis
+out of it. So for a wall the piece is written lying on its back: face to +Y, top towards -Z. This
+follows ARKit's convention for a wall (the surface's normal is its Y axis) and matches two other
+projects that write the same thing: google/model-viewer pull request 4030 and GabrielGayle/strata
+pull request 186. `<model-viewer>` 4.4.0 itself cannot ask Quick Look for a wall, which is why the
+iPhone file is written here and the viewer is not used on iPhones at all.
+
+**This orientation has not been seen on a real iPhone by whoever wrote it.** If a piece ever comes
+up sticking out of the wall like a shelf, or upside down, the fix is the `place` mapping for
+`"wall"` in `wall-usdz.ts`; its tests state the mapping.
+
+### Size buttons inside Apple's viewer
+
+"Open with size buttons" hands over one file holding 35 sizes of the piece (7 widths × 5 heights,
+2 in apart, the chosen size in the middle). Four picture buttons hang above the piece. Each is wired
+with Quick Look's tap behaviours (`Preliminary_Behavior`: on tap, hide this size, show that one), and
+a behaviour that runs as the scene opens hides every size but the first. The wording of those
+behaviours follows Needle Engine's USDZ exporter, which is used on real devices.
+
+"Open the camera" hands over the plain file, one size and no behaviours. It is kept as its own
+button so that nothing about the buttons can stop the plain view from working.
+
+### Checking a file
+
+`check-usdz.py` opens a `.usdz` with Pixar's USD library and reports: that it is stored and aligned
+as Quick Look needs, the surface it asks for, every panel's size in inches, that each picture is
+present, that every behaviour points at something that exists, and then all of USD's own validation
+rules.
+
+```
+pip install --target /tmp/usd usd-core
+PYTHONPATH=/tmp/usd python3 scripts/wall/check-usdz.py some.usdz
+```
+
+To get a file to check, catch what the page hands over: `scripts/qa/flows.mjs` does this in its
+"live view (iPhone)" check by making a desktop browser answer as an iPhone does. The `.glb` can be
+checked with Khronos's `gltf-validator`.
+
+### On Android and computers
+
+`<model-viewer>` shows the picture on the page, where it can be turned, and on an Android phone with
+Google Play Services for AR it opens Chrome's AR at true scale (`ar-scale="fixed"`). While the camera
+is on, four page buttons over it change the size 2 in at a time: the page rebuilds the file and the
+viewer swaps it in place. A computer has no AR, and the page says so.
 
 The picture is flat. A real 3D model of a piece would come from a scan of it; the walk-around
 videos staff record in the portal are the raw material for that.
@@ -112,10 +187,16 @@ the hashes above, and run the browser checks.
 
 ### Checking on a phone
 
-The browser checks prove the file's size and that `<model-viewer>` loads it. They cannot open a
-camera. On a real phone, at `/on-your-wall`:
+The browser checks prove what each phone is handed: the link, the file, its sizes, its surface. They
+cannot open a camera. On a real phone, at `/on-your-wall?piece=milagro`:
 
-1. "Try it on a sample wall", "Place a piece", "See it at true size in your room", "Open the camera view".
-2. Stand the piece against a wall and measure its width with a tape. It should match the size on
-   the page to within an inch or two.
-3. Check that the opening shows the wall through it, and that the size tag can be read.
+1. Type an opening width, "Size it for the camera", then "Open the camera" (iPhone) or "Open the
+   camera view" (Android), with "On the wall" chosen.
+2. Point at a wall. The piece should lie flat against it, upright, and slide along it under a finger.
+3. Measure its width on the wall with a tape. It should match the size on the page to within an
+   inch or two.
+4. Check that the opening shows the wall through it, and that the size tag can be read.
+5. iPhone: go back, "Open with size buttons", and tap Wider, Narrower, Taller and Shorter above the
+   piece. One size should show at a time, and the tag should follow.
+6. Android: with the camera on, the same four buttons are at the bottom of the screen.
+7. "On the floor": the piece should stand upright on the ground.

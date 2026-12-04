@@ -33,6 +33,18 @@ async function closePage(page) {
   await page.close();
 }
 
+// The site glides to a new step rather than jumping. A position read mid-glide is stale by the time it is used,
+// so wait until the page has been still for three looks in a row before measuring anything on screen.
+async function atRest(page) {
+  let last = await page.evaluate(() => window.scrollY);
+  for (let still = 0, tries = 0; still < 3 && tries < 60; tries += 1) {
+    await page.waitForTimeout(100);
+    const now = await page.evaluate(() => window.scrollY);
+    still = now === last ? still + 1 : 0;
+    last = now;
+  }
+}
+
 await warmImages(baseUrl, ["/", "/collections", "/collections/provence", "/works", "/process", "/commissions", "/about", "/technical-info", "/contact", "/faq"]);
 
 const browser = await launchBrowser();
@@ -575,6 +587,7 @@ await check("wall preview on a phone: the magnifier shows while a dot is dragged
   await page.goto(baseUrl + "/on-your-wall?piece=milagro");
   await page.getByRole("button", { name: "Try it on a sample wall" }).click();
   await page.getByRole("heading", { name: "2. Mark a length you know" }).waitFor();
+  await atRest(page);
   const dot = page.getByRole("button", { name: /^Second end/ });
   const at = await dot.boundingBox();
   const centre = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
@@ -630,32 +643,186 @@ await check("wall preview: the saved picture shows the piece on the wall with it
   return `${info.width} × ${info.height}`;
 });
 
-await check("wall preview: the live view builds a 3D file at the size on screen, fixed to true scale, for the floor", async () => {
+/** <model-viewer>'s own measure of the file it was given, in inches, once it has loaded a file other than `after`. */
+async function viewerSize(page, after = "") {
+  await page.waitForFunction((old) => { const v = document.querySelector("model-viewer"); return v && v.src !== old && v.loaded === true; }, after, { timeout: 30000 });
+  return page.evaluate(() => {
+    const viewer = document.querySelector("model-viewer");
+    const size = viewer.getDimensions();
+    return { width: size.x / 0.0254, height: size.y / 0.0254, depth: size.z / 0.0254, modes: viewer.getAttribute("ar-modes"), scale: viewer.getAttribute("ar-scale"), placement: viewer.getAttribute("ar-placement"), src: viewer.src };
+  });
+}
+
+await check("live view (Android and computers): the 3D file is the size on screen, at true scale, for the wall by default or the floor", async () => {
   const page = await placeOnSampleWall(desktop);
   for (let i = 0; i < 4; i += 1) await page.getByRole("button", { name: "Width: larger" }).click();
   await page.getByRole("button", { name: "See it at true size in your room" }).click();
   await page.getByRole("heading", { name: "At true size in your room" }).waitFor();
-  await page.waitForFunction(() => document.querySelector("model-viewer")?.loaded === true, null, { timeout: 30000 });
-  const model = await page.evaluate(() => {
-    const viewer = document.querySelector("model-viewer");
-    const size = viewer.getDimensions();
-    return { width: size.x / 0.0254, height: size.y / 0.0254, modes: viewer.getAttribute("ar-modes"), scale: viewer.getAttribute("ar-scale"), placement: viewer.getAttribute("ar-placement"), src: viewer.src };
-  });
-  // 57.5 + 4 in wide. In height the size tag stands 1.5 in above the piece and is 2.5 in tall: 44.8 + 4 in.
-  assert(Math.abs(model.width - 61.505) < 0.05, `the 3D file is ${model.width.toFixed(2)} in wide, expected 61.51`);
-  assert(Math.abs(model.height - 48.83) < 0.05, `the 3D file is ${model.height.toFixed(2)} in tall with its tag, expected 48.83`);
-  assert(model.scale === "fixed" && model.placement === "floor" && model.modes === "webxr quick-look", `AR settings ${JSON.stringify(model)}`);
-  assert(model.src.startsWith("blob:"), "the 3D file was not built in the browser");
-  // Resizing rebuilds it.
+  const wall = await viewerSize(page);
+  assert(wall.scale === "fixed" && wall.placement === "wall" && wall.modes === "webxr quick-look", `AR settings ${JSON.stringify(wall)}`);
+  assert(wall.src.startsWith("blob:"), "the 3D file was not built in the browser");
+  // On the wall the piece (57.5 + 4 in wide) has a soft shadow behind it that reaches 48 of the cut-out's pixels
+  // (3.24 in at this size) past it on every side and hangs 0.6 in low; the size tag stands 4 in above the piece.
+  assert(Math.abs(wall.width - (61.505 + 2 * 3.236)) < 0.05, `on the wall the file is ${wall.width.toFixed(2)} in wide, expected 67.98`);
+  assert(Math.abs(wall.height - (44.83 + 4 + 3.236 + 0.6)) < 0.05, `on the wall the file is ${wall.height.toFixed(2)} in tall, expected 52.67`);
+  // The piece stands 0.75 in off the wall and its shadow 0.25 in: half an inch between them.
+  assert(Math.abs(wall.depth - 0.5) < 0.01, `depth ${wall.depth.toFixed(3)} in`);
+
+  await page.getByRole("radio", { name: /^On the floor/ }).check();
+  const floor = await viewerSize(page, wall.src);
+  assert(floor.placement === "floor", `placement ${floor.placement}`);
+  // Stood on the floor it is the piece and its tag alone: 61.5 in wide, 44.8 + 4 in tall, feet on the ground.
+  assert(Math.abs(floor.width - 61.505) < 0.05 && Math.abs(floor.height - 48.83) < 0.05 && floor.depth < 0.01, `on the floor the file is ${floor.width.toFixed(2)} × ${floor.height.toFixed(2)} × ${floor.depth.toFixed(2)} in`);
+
+  // Resizing on the page rebuilds it.
   await page.getByRole("button", { name: "Width: smaller" }).click();
-  await page.waitForFunction((old) => { const v = document.querySelector("model-viewer"); return v && v.src !== old && v.loaded === true; }, model.src, { timeout: 30000 });
-  const narrower = await page.evaluate(() => document.querySelector("model-viewer").getDimensions().x / 0.0254);
-  assert(Math.abs(narrower - 60.505) < 0.05, `after one inch narrower the 3D file is ${narrower.toFixed(2)} in wide`);
+  const narrower = await viewerSize(page, floor.src);
+  assert(Math.abs(narrower.width - 60.505) < 0.05, `after one inch narrower the 3D file is ${narrower.width.toFixed(2)} in wide`);
   // This browser has no AR: the page says what is needed instead of offering a button that does nothing.
   await page.getByText("Standing it in the room needs a phone or tablet with AR", { exact: false }).waitFor({ timeout: 10000 });
   assert((await page.getByRole("button", { name: "Open the camera view" }).count()) === 0, "an AR button is offered where there is no AR");
   await closePage(page);
-  return `${model.width.toFixed(2)} × ${model.height.toFixed(2)} in`;
+  return `wall ${wall.width.toFixed(2)} × ${wall.height.toFixed(2)} in; floor ${floor.width.toFixed(2)} × ${floor.height.toFixed(2)} in`;
+});
+
+await check("live view (Android): size buttons over the camera change the piece 2 in at a time while the camera stays on", async () => {
+  const page = await placeOnSampleWall(mobile);
+  await page.getByRole("button", { name: "See it at true size in your room" }).click();
+  const before = await viewerSize(page);
+  const controls = page.locator("model-viewer").getByRole("button", { name: "Wider +" });
+  assert(!(await controls.isVisible()), "the size buttons show before the camera is on");
+  // Chrome's AR cannot run here. <model-viewer> announces a session with this event; the page's part is what follows it.
+  await page.evaluate(() => document.querySelector("model-viewer").dispatchEvent(new CustomEvent("ar-status", { detail: { status: "session-started" } })));
+  await controls.waitFor();
+  await controls.click();
+  const wider = await viewerSize(page, before.src);
+  assert(Math.abs(wider.width - before.width - 2) < 0.05, `Wider + made it ${(wider.width - before.width).toFixed(2)} in wider`);
+  assert((await wallEstimate(page)) === "About 60 in wide × 45 in tall", `the size on the page: ${await wallEstimate(page)}`);
+  assert((await page.locator("model-viewer p").innerText()) === "60 in wide × 45 in tall", "the size shown over the camera did not follow");
+  await page.locator("model-viewer").getByRole("button", { name: "− Shorter" }).click();
+  const shorter = await viewerSize(page, wider.src);
+  assert(Math.abs(wider.height - shorter.height - 2) < 0.05, `− Shorter made it ${(wider.height - shorter.height).toFixed(2)} in shorter`);
+  // Leaving the camera puts the buttons away.
+  await page.evaluate(() => document.querySelector("model-viewer").dispatchEvent(new CustomEvent("ar-status", { detail: { status: "not-presenting" } })));
+  await controls.waitFor({ state: "hidden" });
+  await closePage(page);
+});
+
+/** The scene text and file names inside a .usdz (a zip with nothing compressed), read the way wall-usdz.test.ts does. */
+function readUsdz(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const files = [];
+  let at = 0;
+  while (view.getUint32(at, true) === 0x04034b50) {
+    assert(view.getUint16(at + 8, true) === 0, "a file in the .usdz is compressed");
+    const size = view.getUint32(at + 18, true);
+    const nameLength = view.getUint16(at + 26, true);
+    const dataAt = at + 30 + nameLength + view.getUint16(at + 28, true);
+    assert(dataAt % 64 === 0, "a file in the .usdz does not start on a 64-byte boundary");
+    files.push({ name: new TextDecoder().decode(bytes.subarray(at + 30, at + 30 + nameLength)), bytes: bytes.subarray(dataAt, dataAt + size) });
+    at = dataAt + size;
+  }
+  return { names: files.map((file) => file.name), scene: new TextDecoder().decode(files[0].bytes) };
+}
+/** How wide a named surface of the scene is, in inches. Give the names from the outside in: a size, then a surface in it. */
+function widthIn(scene, ...path) {
+  let from = 0;
+  for (const name of path) {
+    from = scene.indexOf(`def Xform "${name}"`, from);
+    assert(from >= 0, `the file has no ${path.join(" > ")}`);
+  }
+  const open = scene.indexOf("point3f[] points = [", from) + 20;
+  const xs = [...scene.slice(open, scene.indexOf("]", open)).matchAll(/\(([^,]+),/g)].map((match) => Number(match[1]));
+  return (Math.max(...xs) - Math.min(...xs)) / 0.0254;
+}
+
+await check("live view (iPhone): typing an opening width leads straight to a file for Apple's AR viewer that hangs on the wall at that size", async () => {
+  // An iPhone is recognised by its browser saying it opens AR links. This browser is made to say so; what it is
+  // then handed (the link, and the file behind it) is exactly what an iPhone would be.
+  const iphone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, acceptDownloads: true });
+  await iphone.addInitScript(() => {
+    const supports = DOMTokenList.prototype.supports;
+    DOMTokenList.prototype.supports = function (token) { return token === "ar" ? true : supports.call(this, token); };
+  });
+  const page = await iphone.newPage();
+  const fetched = [];
+  page.on("request", (request) => fetched.push(request.url()));
+  await page.goto(baseUrl + "/on-your-wall?piece=milagro");
+  await page.getByRole("button", { name: "Size it for the camera" }).click();
+  await page.getByText("Enter your firebox opening’s width in inches, for example 36.").waitFor();
+  await page.getByLabel("Firebox opening width (inches)").fill("42");
+  await page.getByRole("button", { name: "Size it for the camera" }).click();
+  await page.getByRole("heading", { name: "At true size in your room" }).waitFor();
+  // 42 in of opening: 42 × 853 / 534 = 67.1 in overall.
+  assert((await wallEstimate(page)) === "About 67 in wide × 52 in tall", `estimate ${await wallEstimate(page)}`);
+  const note = await page.locator("#wall-estimate-note").innerText();
+  assert(note === "Opening about 42 × 38 in. This is the size your camera will show. Measurements are verified before anything is made.", `note "${note}"`);
+  // The camera button is on screen without scrolling.
+  const open = page.getByRole("button", { name: "Open the camera", exact: true });
+  await page.waitForFunction(() => document.activeElement?.id === "wall-live");
+  await atRest(page);
+  const rest = await page.evaluate(() => Math.round(document.getElementById("wall-live").getBoundingClientRect().top));
+  assert(rest > 60 && rest < 200, `the live view came to rest ${rest}px down the screen`);
+  const box = await open.boundingBox();
+  assert(box.y + box.height < 844 - 64, `the camera button is at ${Math.round(box.y)}, under the fold or the tab bar`);
+
+  const handed = async (button) => {
+    await page.waitForFunction((name) => [...document.querySelectorAll("button")].find((item) => item.textContent.trim() === name)?.disabled === false, button, { timeout: 30000 });
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: button, exact: true }).click()]);
+    const { readFileSync } = await import("node:fs");
+    const file = readUsdz(new Uint8Array(readFileSync(await download.path())));
+    const link = await page.evaluate(() => { const a = [...document.querySelectorAll('a[rel="ar"]')].pop(); return `${a.rel} ${a.href.replace(/^blob:[^#]+/, "blob")} ${a.firstElementChild.tagName}`; });
+    // Apple's viewer opens from a link marked "ar" whose first child is an image; the fragment fixes the size.
+    assert(link === "ar blob#allowsContentScaling=0 IMG", `the link handed to the viewer: ${link}`);
+    return file;
+  };
+  const wall = await handed("Open the camera");
+  assert(wall.names[0] === "model.usda" && wall.names.length === 4, `files ${wall.names}`);
+  assert(wall.scene.includes('token preliminary:planeAnchoring:alignment = "vertical"'), "the file does not ask for a wall");
+  assert(Math.abs(widthIn(wall.scene, "Milagro_1") - 67.09) < 0.05, `the piece in the file is ${widthIn(wall.scene, "Milagro_1").toFixed(2)} in wide`);
+  assert(!wall.scene.includes("Preliminary_Behavior"), "the plain file carries buttons");
+
+  await page.getByRole("radio", { name: /^On the floor/ }).check();
+  const floor = await handed("Open the camera");
+  assert(floor.scene.includes('token preliminary:planeAnchoring:alignment = "horizontal"'), "the file does not ask for the floor");
+  assert(!floor.scene.includes('def Xform "Shadow'), "a wall shadow was sent to stand on the floor");
+
+  // With size buttons: 7 widths × 5 heights, opening at the middle one, every other hidden until its turn.
+  await page.getByRole("radio", { name: /^On the wall/ }).check();
+  const stepped = await handed("Open with size buttons");
+  assert((stepped.scene.match(/def Xform "Choice_\d+"/g) ?? []).length === 35, "not 35 sizes");
+  const start = stepped.scene.slice(stepped.scene.indexOf('def Preliminary_Behavior "Start"'), stepped.scene.indexOf('def Preliminary_Behavior "Step_0_0"'));
+  assert((start.match(/Choice_\d+>/g) ?? []).length === 34 && !start.includes("Choice_17>"), "the size it opens at is not the one chosen on the page");
+  const sizes = [16, 17, 18].map((choice) => widthIn(stepped.scene, `Choice_${choice}`, "Milagro_1"));
+  assert(Math.abs(sizes[0] - 65.09) < 0.05 && Math.abs(sizes[1] - 67.09) < 0.05 && Math.abs(sizes[2] - 69.09) < 0.05, `the sizes either side of the chosen one are ${sizes.map((size) => size.toFixed(2)).join(", ")} in wide, expected 65.09, 67.09, 69.09`);
+  // 4 buttons a size, less the ones at the edges of the range: 2 × (6 × 5) across + 2 × (7 × 4) up and down.
+  assert((stepped.scene.match(/token info:id = "TapGesture"/g) ?? []).length === 116, "not 116 buttons");
+  assert(!fetched.some((url) => url.includes("/vendor/model-viewer/")), "an iPhone was made to download the Android viewer");
+  await iphone.close();
+  return `${wall.names.length} files; piece ${widthIn(wall.scene, "Milagro_1").toFixed(2)} in wide; 35 sizes, 116 buttons`;
+});
+
+await check("live start: Send says the size was set by eye, and a photo can still be used instead", async () => {
+  const page = await mobile.newPage();
+  await page.goto(baseUrl + "/on-your-wall?piece=contemporary-surround");
+  await page.getByLabel("Firebox opening width (inches)").fill("48");
+  await page.getByRole("button", { name: "Size it for the camera" }).click();
+  await page.getByRole("heading", { name: "At true size in your room" }).waitFor();
+  // A piece that hangs is told so in both places it can go.
+  await page.getByText("It clings to the wall you point at. Slide it to where it will hang.").waitFor();
+  await page.getByRole("button", { name: "Send this to 101 Cast Stone" }).click();
+  await page.waitForURL(/\/contact\?product=Contemporary%20Surround#inquiry$/);
+  await page.waitForFunction(() => document.querySelector("#inquiry-message")?.value.length > 0);
+  const message = await page.locator("#inquiry-message").inputValue();
+  assert(/^From the wall preview: the Contemporary Surround, about 74 in wide × 43 in tall, with an opening about 48 × 17 in\. Sized by eye in the live view, not measured\.\n\n$/.test(message), `message "${message}"`);
+  assert((await page.getByLabel("Width (in)").inputValue()) === "48", "their own opening width was not carried over");
+  await page.goBack();
+  await page.goto(baseUrl + "/on-your-wall");
+  await page.getByLabel("Firebox opening width (inches)").fill("36");
+  await page.getByRole("button", { name: "Size it for the camera" }).click();
+  await page.getByRole("button", { name: "Use a photo instead" }).click();
+  await page.getByRole("heading", { name: "On a photo of your wall" }).waitFor();
+  await closePage(page);
 });
 
 await check("wall preview: Send carries the piece, its sizes and the visitor's own measurement into the inquiry form", async () => {

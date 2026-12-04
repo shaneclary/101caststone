@@ -233,7 +233,7 @@ await check("intake: a wall preview sent from /on-your-wall arrives with its siz
   await page.close();
 });
 
-await check("wall preview: the live view passes the accessibility audit with the 3D viewer in it", async () => {
+await check("wall preview: the live view passes the accessibility audit, with the 3D viewer in it and as an iPhone sees it", async () => {
   const page = watch(await desktop.newPage());
   await page.goto(`${baseUrl}/on-your-wall?piece=contemporary-surround`);
   await page.getByRole("button", { name: "Try it on a sample wall" }).click();
@@ -244,6 +244,20 @@ await check("wall preview: the live view passes the accessibility audit with the
   await page.getByText("Standing it in the room needs a phone or tablet with AR", { exact: false }).waitFor({ timeout: 10000 });
   await audit(page, "wall-live-desktop");
   await page.close();
+
+  // An iPhone gets no 3D viewer: a width, then two buttons that hand a file to Apple's AR viewer. This browser
+  // is made to say it opens AR links, which is how the page tells an iPhone from the rest.
+  const iphone = watch(await phone.newPage());
+  await iphone.addInitScript(() => {
+    const supports = DOMTokenList.prototype.supports;
+    DOMTokenList.prototype.supports = function (token) { return token === "ar" ? true : supports.call(this, token); };
+  });
+  await iphone.goto(`${baseUrl}/on-your-wall?piece=milagro`);
+  await iphone.getByLabel("Firebox opening width (inches)").fill("42");
+  await iphone.getByRole("button", { name: "Size it for the camera" }).click();
+  await iphone.getByText("With size buttons, four buttons hang above the piece", { exact: false }).waitFor({ timeout: 30000 });
+  await audit(iphone, "wall-live-iphone");
+  await iphone.close();
 });
 
 // ------------------------------------------------------------------ portal: getting in
