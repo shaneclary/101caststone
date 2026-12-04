@@ -199,6 +199,8 @@ function scan(rootSelector) {
       if (y < 0 || y >= vh) continue;
       const hit = document.elementFromPoint(x, y);
       if (!hit || hit === el || el.contains(hit) || hit.contains(el)) continue;
+      // A drag handle sits on the edge of the thing it sizes and is meant to lie over it (the wall preview's piece).
+      if (hit.closest("[data-handle]")) continue;
       // A see-through cover (a stretched link's hit area) hides nothing; a bar with a background does.
       let seeThrough = true;
       for (let p = hit; p && !p.contains(el); p = p.parentElement) {
@@ -243,7 +245,8 @@ for (const [label, width, height, touch, fontScale] of viewports) {
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, reducedMotion: "reduce" });
   // Layout does not depend on the pictures (every image has a reserved box); skipping them makes the run faster
   // and keeps `next start` from stalling on an aborted image request (see warmImages in browser.mjs).
-  await ctx.route(/\/_next\/image|\.(jpe?g|png|webp|avif)(\?|$)/, (r) => r.abort());
+  // The wall preview's own pictures are let through: its steps cannot be reached without the sample wall.
+  await ctx.route(/\/_next\/image|\.(jpe?g|png|webp|avif)(\?|$)/, (r) => (r.request().url().includes("/images/wall/") ? r.continue() : r.abort()));
   const page = await ctx.newPage();
   for (const route of routes) {
     await page.goto(base + route, { waitUntil: "load" });
@@ -300,6 +303,45 @@ for (const [label, width, height, touch, fontScale] of viewports) {
       await page.waitForTimeout(150);
       record(label, route, "form with errors", await page.evaluate(scan, "#inquiry"));
       states += 1;
+    }
+    // The wall preview at each of its steps, and with the live view open.
+    if (route === "/on-your-wall") {
+      await page.getByRole("button", { name: "Try it on a sample wall" }).click();
+      await page.getByRole("heading", { name: "2. Mark a length you know" }).waitFor();
+      await page.waitForTimeout(200);
+      record(label, route, "wall: marking a length", await page.evaluate(scan, "main"));
+      await page.getByRole("button", { name: "Place a piece" }).click();
+      await page.locator("#wall-estimate").waitFor();
+      await page.waitForTimeout(200);
+      record(label, route, "wall: placing a piece", await page.evaluate(scan, "main"));
+      await page.getByRole("button", { name: "See it at true size in your room" }).click();
+      await page.getByRole("heading", { name: "At true size in your room" }).waitFor();
+      await page.getByText("Standing it in the room needs a phone or tablet with AR", { exact: false }).waitFor({ timeout: 30000 });
+      record(label, route, "wall: live view", await page.evaluate(scan, "main"));
+      states += 3;
+
+      // The live start: no photo, an opening width and straight to the camera's size. Once as Android and
+      // computers see it (the 3D viewer), once as an iPhone does (two buttons for Apple's AR viewer).
+      const liveStart = async (target) => {
+        await target.goto(base + route, { waitUntil: "load" });
+        if (fontScale) { await target.addStyleTag({ content: `html { font-size: ${fontScale * 100}% !important; }` }); await target.waitForTimeout(100); }
+        await target.getByLabel("Firebox opening width (inches)").fill("42");
+        await target.getByRole("button", { name: "Size it for the camera" }).click();
+        await target.getByRole("heading", { name: "At true size in your room" }).waitFor();
+      };
+      await liveStart(page);
+      await page.getByText("Standing it in the room needs a phone or tablet with AR", { exact: false }).waitFor({ timeout: 30000 });
+      record(label, route, "wall: live start", await page.evaluate(scan, "main"));
+      const iphone = await ctx.newPage();
+      await iphone.addInitScript(() => {
+        const supports = DOMTokenList.prototype.supports;
+        DOMTokenList.prototype.supports = function (token) { return token === "ar" ? true : supports.call(this, token); };
+      });
+      await liveStart(iphone);
+      await iphone.getByText("With size buttons, four buttons hang above the piece", { exact: false }).waitFor({ timeout: 30000 });
+      record(label, route, "wall: live start (iPhone)", await iphone.evaluate(scan, "main"));
+      await iphone.close();
+      states += 2;
     }
   }
   await ctx.close();

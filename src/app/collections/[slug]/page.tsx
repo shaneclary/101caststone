@@ -6,6 +6,7 @@ import ClosingCta from "@/components/ClosingCta";
 import PhotoGallery from "@/components/PhotoGallery";
 import ProductSpec from "@/components/ProductSpec";
 import { getProductEntry, isFireplaceProduct, productEntries, relatedProducts } from "@/data/products";
+import { wallPiece } from "@/data/wall-pieces";
 
 const SITE_URL = "https://101caststone.com";
 
@@ -123,6 +124,12 @@ export default function ProductPage({ params }: { params: Params }) {
                 <a href="#specification" className="btn btn-secondary">
                   Specification
                 </a>
+                {/* Only for pieces that have a cut-out to place (src/data/wall-pieces.ts) */}
+                {wallPiece(slug) && (
+                  <Link href={`/on-your-wall?piece=${slug}`} className="btn btn-secondary">
+                    See It on Your Wall
+                  </Link>
+                )}
               </div>
               <p className="mt-6 text-small">
                 <Link href={collectionHref} className="text-link font-medium">

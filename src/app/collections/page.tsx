@@ -132,6 +132,13 @@ export default function Collections() {
             <div className="mb-12 max-w-3xl">
               <h2>{collection.title}</h2>
               <p className="mt-4 text-body text-clay">{collection.description}</p>
+              {key === "mantels" && (
+                <p className="mt-4 text-small">
+                  <Link href="/on-your-wall" className="text-link font-medium">
+                    See a mantel on your own wall&nbsp;<span aria-hidden="true">→</span>
+                  </Link>
+                </p>
+              )}
             </div>
 
             {/* Mantels follow the original site's grouping under style sub-headings, so their card names step down to h4 */}

@@ -3,7 +3,7 @@
 //
 // By default it runs against the in-memory Supabase stand-in (supabase-stub.mjs), which it starts itself:
 //
-//   NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stub npx next build
+//   NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stub NEXT_PUBLIC_SUPABASE_SCHEMA= npx next build
 //   npx next start -p 3000 &
 //   node scripts/qa/portal-flows.mjs http://localhost:3000 ./qa-out
 //
@@ -198,6 +198,66 @@ await check("intake: an answer to a question that is no longer shown is not sent
     assert(saved && saved.company === "" && saved.firebox_width_in === null, `stored ${JSON.stringify(saved)}`);
   }
   await page.close();
+});
+
+await check("intake: a wall preview sent from /on-your-wall arrives with its sizes in the message and its picture attached", async () => {
+  const page = watch(await phone.newPage());
+  await page.goto(`${baseUrl}/on-your-wall?piece=milagro`);
+  await audit(page, "wall-photo-phone");
+  await page.getByRole("button", { name: "Try it on a sample wall" }).click();
+  await page.getByRole("heading", { name: "2. Mark a length you know" }).waitFor();
+  await audit(page, "wall-marking-phone");
+  await page.getByRole("button", { name: "Place a piece" }).click();
+  await page.locator("#wall-estimate").waitFor();
+  await audit(page, "wall-placed-phone");
+  await page.getByRole("button", { name: "Send this to 101 Cast Stone" }).click();
+  await page.waitForURL(/\/contact\?product=Milagro#inquiry$/);
+  // The picture of their wall is already on the list of files, and can be taken off like any other.
+  await page.getByRole("button", { name: "Remove wall-preview.jpg" }).waitFor();
+  const sent = { name: `Wall Preview ${Date.now() % 100000}`, email: "wall.preview@example.com" };
+  await page.getByLabel(/^Name/).fill(sent.name);
+  await page.getByLabel(/^Email/).fill(sent.email);
+  await page.getByRole("button", { name: "Send Inquiry" }).click();
+  await page.getByRole("heading", { name: `Thank you, ${sent.name}.` }).waitFor({ timeout: 30000 });
+  assert((await page.getByText(/did not upload/).count()) === 0, "the form says the picture did not upload");
+
+  const state = await stubState();
+  if (state) {
+    const saved = state.inquiries.find((row) => row.name === sent.name);
+    assert(saved, "inquiry not stored");
+    assert(saved.product === "Milagro" && saved.project_type === "Fireplace mantel" && saved.firebox_width_in === 36 && saved.firebox_height_in === null, `stored fields ${JSON.stringify(saved)}`);
+    assert(/^From the wall preview: the Milagro, about 58 in wide × 45 in tall, with an opening about 36 × 33 in\. These are estimates from a photo, give or take \d+ in\.$/.test(saved.message), `stored message "${saved.message}"`);
+    const files = state.objects.filter((object) => object.key.startsWith(`${buckets.inquiry}/${saved.upload_key}/`));
+    assert(files.length === 1 && files[0].key.endsWith("/1-wall-preview.jpg") && files[0].type === "image/jpeg" && files[0].size > 10000, `stored files ${JSON.stringify(files)}`);
+  }
+  await page.close();
+});
+
+await check("wall preview: the live view passes the accessibility audit, with the 3D viewer in it and as an iPhone sees it", async () => {
+  const page = watch(await desktop.newPage());
+  await page.goto(`${baseUrl}/on-your-wall?piece=contemporary-surround`);
+  await page.getByRole("button", { name: "Try it on a sample wall" }).click();
+  await page.getByRole("button", { name: "Place a piece" }).click();
+  await page.locator("#wall-estimate").waitFor();
+  await page.getByRole("button", { name: "See it at true size in your room" }).click();
+  await page.waitForFunction(() => document.querySelector("model-viewer")?.loaded === true, null, { timeout: 30000 });
+  await page.getByText("Standing it in the room needs a phone or tablet with AR", { exact: false }).waitFor({ timeout: 10000 });
+  await audit(page, "wall-live-desktop");
+  await page.close();
+
+  // An iPhone gets no 3D viewer: a width, then two buttons that hand a file to Apple's AR viewer. This browser
+  // is made to say it opens AR links, which is how the page tells an iPhone from the rest.
+  const iphone = watch(await phone.newPage());
+  await iphone.addInitScript(() => {
+    const supports = DOMTokenList.prototype.supports;
+    DOMTokenList.prototype.supports = function (token) { return token === "ar" ? true : supports.call(this, token); };
+  });
+  await iphone.goto(`${baseUrl}/on-your-wall?piece=milagro`);
+  await iphone.getByLabel("Firebox opening width (inches)").fill("42");
+  await iphone.getByRole("button", { name: "Size it for the camera" }).click();
+  await iphone.getByText("With size buttons, four buttons hang above the piece", { exact: false }).waitFor({ timeout: 30000 });
+  await audit(iphone, "wall-live-iphone");
+  await iphone.close();
 });
 
 // ------------------------------------------------------------------ portal: getting in
@@ -524,7 +584,7 @@ await check("no page errors or console errors anywhere in these flows", async ()
   assert(pageErrors.length === 0, pageErrors.slice(0, 5).join(" | "));
 });
 
-await check("accessibility: no axe violations on the intake form or any portal screen", async () => {
+await check("accessibility: no axe violations on the intake form, the wall preview or any portal screen", async () => {
   if (!axe) return "axe-core not installed: skipped";
   assert(axeFindings.length === 0, axeFindings.join(" || "));
 });

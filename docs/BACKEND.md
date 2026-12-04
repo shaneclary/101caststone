@@ -104,8 +104,10 @@ node scripts/qa/flows.mjs http://localhost:3000 ./qa-out
 node scripts/qa/audit.mjs http://localhost:3000 ./qa-out          # needs: npm install --no-save axe-core@4.10.2
 node scripts/qa/layout-scan.mjs http://localhost:3000             # ten minutes: anything cut off, covered or unreachable at 23 screen sizes
 
-# Intake saving, attachments and the portal, against the in-memory stand-in (scripts/qa/supabase-stub.mjs)
-NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stub npx next build
+# Intake saving, attachments (the wall preview's picture among them) and the portal, against the in-memory
+# stand-in (scripts/qa/supabase-stub.mjs). The empty schema matters for the same reason: without it the build
+# takes the pilot's schema name from .env.production and the stand-in, which answers as "public", refuses it.
+NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stub NEXT_PUBLIC_SUPABASE_SCHEMA= npx next build
 npx next start -p 3000 &
 node scripts/qa/portal-flows.mjs http://localhost:3000 ./qa-out   # needs ffmpeg; records with Chrome's stand-in camera
 ```
