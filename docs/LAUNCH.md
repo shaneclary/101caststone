@@ -44,9 +44,10 @@ Each line: who, what, and how we know it is done.
    wall; then "Open with size buttons". Done when: the piece hangs flat and upright and the buttons
    answer taps. If it sticks out like a shelf or is upside down, the fix is one mapping in
    `src/lib/wall-usdz.ts` (`scripts/wall/README.md` says where).
-4. **A privacy page.** The form collects names, contact details and photos, and the site has no
-   privacy notice. Owner: Clark, with whoever advises the business. Sites that collect personal
-   details from Californians are generally expected to post one; confirm before launch.
+4. **Privacy page: written, needs the owner's read.** `/privacy` describes what the site actually
+   collects and who handles it (Vercel, Supabase, Resend). It names Resend, so set up the alert emails
+   (step 1) before launch or remove that line. Owner: Clark, with whoever advises the business.
+   Done when he has read it and the effective date in `src/app/privacy/page.tsx` is right.
 
 ## Moving the domain
 
@@ -86,24 +87,7 @@ Owner: whoever holds the 101caststone.com registration (it is on Wix today).
 
 ## Small things, not applied and not blocking
 
-- **Response headers.** Only HSTS is sent. To add the usual four, in `next.config.js`:
-
-  ```js
-  poweredByHeader: false,
-  async headers() {
-    return [{ source: "/(.*)", headers: [
-      { key: "X-Content-Type-Options", value: "nosniff" },
-      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-      { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
-      { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
-    ] }];
-  },
-  ```
-
-  Untested here. Afterwards run `scripts/qa/portal-flows.mjs` (the portal records with the camera)
-  and `scripts/qa/flows.mjs` (the camera view).
-- **`/favicon.ico` answers 404.** Browsers use `/icon.png`, which is there; some tools ask for the
-  `.ico` by name. A `src/app/favicon.ico` made from the icon fixes it.
+- **Response headers and `/favicon.ico`:** done (see `next.config.js`, `src/app/favicon.ico`).
 - **Eight page descriptions run past about 170 characters** and will be cut short in search
   results (`/process` is the longest at 211).
 - **Shared links show the same picture for every page.** A mantel's own photo on its own page would

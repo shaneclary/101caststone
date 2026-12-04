@@ -197,7 +197,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
                 {/* Copyright and licence (the licence number appears on every page of the original site) */}
                 <div className="mt-12 flex flex-col gap-4 border-t border-ecru pt-6 text-caption text-clay sm:flex-row sm:items-center sm:justify-between">
-                  <p>© {new Date().getFullYear()} 101 Cast Stone. All rights reserved. · License #892542</p>
+                  <p>
+                    <span>© {new Date().getFullYear()} 101 Cast Stone. All rights reserved. · License #892542</span> ·{" "}
+                    <Link href="/privacy" className="text-clay hover:text-sienna-700">Privacy</Link> ·{" "}
+                    <Link href="/accessibility" className="text-clay hover:text-sienna-700">Accessibility</Link>
+                  </p>
                   <div className="relative h-9 w-[39px] opacity-90" aria-hidden="true">
                     <Image src="/images/logos/shield-trim.png" alt="" fill sizes="39px" className="object-contain" />
                   </div>

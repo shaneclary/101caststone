@@ -65,6 +65,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'yearly',
       priority: 0.6,
     },
+    { url: `${baseUrl}/privacy`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.2 },
+    { url: `${baseUrl}/accessibility`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.2 },
     // One page per piece (src/app/collections/[slug])
     ...productEntries.map(({ slug }) => ({
       url: `${baseUrl}/collections/${slug}`,
